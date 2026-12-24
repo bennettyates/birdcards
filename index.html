@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1f6a5a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Bird Cards</title>
+  <meta name="description" content="Build your own bird flashcard decks and practice on your phone.">
+  <link rel="preconnect" href="https://api.inaturalist.org">
+  <link rel="preconnect" href="https://static.inaturalist.org">
+  <link rel="preconnect" href="https://inaturalist-open-data.s3.amazonaws.com">
+  <link rel="preconnect" href="https://birdfyi.com">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Personal bird decks</p>
+        <h1>Bird Cards</h1>
+      </div>
+      <nav class="tabs" aria-label="App views">
+        <button id="tab-build" class="tab active" type="button" aria-current="page">Build decks</button>
+        <button id="tab-quiz" class="tab" type="button">Quiz</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Build view -->
+      <section id="view-build" class="view" aria-label="Build decks">
+        <section class="panel decks-panel" aria-labelledby="decks-heading">
+          <div class="panel-header">
+            <div>
+              <p class="section-label">1. Choose a deck</p>
+              <h2 id="decks-heading">Your decks</h2>
+            </div>
+          </div>
+
+          <div id="deck-tabs" class="deck-tabs" aria-label="Decks"></div>
+
+          <div class="deck-form">
+            <label class="sr-only" for="deck-name-input">Deck name</label>
+            <input id="deck-name-input" class="deck-name-input" type="text" maxlength="40" placeholder="Deck name (e.g. Backyard birds)" autocomplete="off">
+            <button id="new-deck-button" class="control-button primary" type="button">New deck</button>
+            <button id="rename-deck-button" class="control-button" type="button">Rename</button>
+            <button id="delete-deck-button" class="control-button danger-button" type="button">Delete</button>
+          </div>
+          <p class="hint">The name field applies to the selected deck: edit it and tap <strong>Rename</strong>, or type a new name and tap <strong>New deck</strong>.</p>
+          <p id="deck-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <div class="build-grid">
+          <section class="panel" aria-labelledby="build-deck-heading">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">2. Add birds</p>
+                <h2 id="build-deck-heading">Find birds</h2>
+              </div>
+              <p class="panel-note">Powered by iNaturalist</p>
+            </div>
+
+            <label class="search-label" for="search-input">Search by bird name</label>
+            <div class="search-row">
+              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." autocomplete="off" spellcheck="false">
+              <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search">Clear</button>
+            </div>
+            <p class="hint">Search uses free iNaturalist bird data (prefers birds). Add birds to the selected deck.</p>
+
+            <div id="search-status" class="status" role="status" aria-live="polite"></div>
+            <ul id="search-results" class="results" aria-label="Search results"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="deck-list-heading">
+            <div class="panel-header deck-header">
+              <div>
+                <p class="section-label">3. In this deck</p>
+                <h2 id="deck-list-heading">Ready to practice</h2>
+              </div>
+              <span id="deck-count" class="count-pill">0 birds</span>
+            </div>
+            <p class="hint">Saved on this device. Tap a bird to quiz it.</p>
+            <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
+            <button id="go-quiz-button" class="control-button primary full-width" type="button">Start quiz</button>
+          </section>
+        </div>
+      </section>
+
+      <!-- Quiz view (full screen) -->
+      <section id="view-quiz" class="view" aria-label="Quiz" hidden>
+        <section class="panel quiz-panel">
+          <div id="quiz-empty" class="deck-empty" hidden>
+            <p>This deck has no birds yet.</p>
+            <button id="empty-build-button" class="control-button primary" type="button">Build this deck</button>
+          </div>
+
+          <div id="quiz-stage" class="card-stage">
+            <button id="back-button" class="overlay-back" type="button" aria-label="Back to deck building">&lt;</button>
+            <p id="progress" class="overlay-progress">0/0</p>
+
+            <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flip flashcard" aria-pressed="false">
+              <div class="flashcard-inner">
+                <div class="card-face card-front">
+                  <div class="card-media">
+                    <img id="card-image" class="card-image" alt="" draggable="false">
+                    <div id="card-placeholder" class="card-placeholder">
+                      <span class="placeholder-bird" aria-hidden="true">🐦</span>
+                      <span>No photo available</span>
+                    </div>
+                    <a id="card-attribution" class="photo-attribution" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+                  </div>
+                </div>
+
+                <div class="card-face card-back">
+                  <div class="card-back-top">
+                    <p class="card-label">Answer</p>
+                    <p id="card-common-name-back" class="card-title back-title">—</p>
+                    <p id="card-scientific-name" class="scientific-name">—</p>
+                  </div>
+
+                  <div class="card-back-content">
+                    <div class="detail-block">
+                      <p class="detail-label">Measurements (BirdFYI)</p>
+                      <div class="measurements">
+                        <div class="measure-box">
+                          <span class="measure-label">Length</span>
+                          <span id="measure-length" class="measure-value">—</span>
+                        </div>
+                        <div class="measure-box">
+                          <span class="measure-label">Wingspan</span>
+                          <span id="measure-wingspan" class="measure-value">—</span>
+                        </div>
+                        <div class="measure-box">
+                          <span class="measure-label">Weight</span>
+                          <span id="measure-weight" class="measure-value">—</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="detail-block">
+                      <label class="detail-label" for="id-marks">My ID marks</label>
+                      <textarea id="id-marks" class="id-marks" rows="3" placeholder="e.g. blue crest, black necklace, white belly" disabled></textarea>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Photos and attribution from <a href="https://www.inaturalist.org/" target="_blank" rel="noopener noreferrer">iNaturalist</a>; measurements from <a href="https://birdfyi.com/" target="_blank" rel="noopener noreferrer">BirdFYI</a>. Photo licenses belong to their original creators.</p>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
