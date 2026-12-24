@@ -90,15 +90,15 @@
       <!-- Quiz view (full screen) -->
       <section id="view-quiz" class="view" aria-label="Quiz" hidden>
         <section class="panel quiz-panel">
+          <button id="back-button" class="overlay-back" type="button" aria-label="Back to deck building">&lt;</button>
+          <p id="progress" class="overlay-progress">0/0</p>
+
           <div id="quiz-empty" class="deck-empty" hidden>
             <p>This deck has no birds yet.</p>
             <button id="empty-build-button" class="control-button primary" type="button">Build this deck</button>
           </div>
 
           <div id="quiz-stage" class="card-stage">
-            <button id="back-button" class="overlay-back" type="button" aria-label="Back to deck building">&lt;</button>
-            <p id="progress" class="overlay-progress">0/0</p>
-
             <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flip flashcard" aria-pressed="false">
               <div class="flashcard-inner">
                 <div class="card-face card-front">
@@ -144,6 +144,34 @@
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="answer-pills" class="answer-pills" hidden>
+            <button id="mark-correct" class="answer-pill correct" type="button" aria-label="I got this bird right">✓ Got it</button>
+            <button id="mark-missed" class="answer-pill missed" type="button" aria-label="I missed this bird">✗ Miss it</button>
+          </div>
+
+          <div id="score-page" class="score-page" hidden>
+            <div id="confetti" class="confetti" aria-hidden="true"></div>
+            <div class="score-card">
+              <p id="score-badge" class="score-badge" aria-hidden="true">🦅</p>
+              <p class="score-eyebrow">Deck complete</p>
+              <h2 id="score-title" class="score-title">Eagle Eye!</h2>
+              <p id="score-deck-name" class="score-deck-name">—</p>
+              <div class="score-number">
+                <span id="score-percent" class="score-percent">0%</span>
+                <span id="score-fraction" class="score-fraction">0 / 0 correct</span>
+              </div>
+              <p id="score-message" class="score-message"></p>
+              <div id="score-missed" class="score-missed" hidden>
+                <p class="score-missed-label">Worth another look</p>
+                <div id="score-missed-list" class="score-missed-list"></div>
+              </div>
+              <div class="score-actions">
+                <button id="retry-button" class="control-button primary" type="button">Play again</button>
+                <button id="score-back-button" class="control-button" type="button">Back to decks</button>
               </div>
             </div>
           </div>

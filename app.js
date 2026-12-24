@@ -6,6 +6,7 @@
   const SEARCH_LIMIT = 8;
   const SEARCH_DEBOUNCE_MS = 350;
   const SWIPE_THRESHOLD_PX = 45;
+  const SCORE_SWIPE_THRESHOLD_PX = 60;
 
   // View elements
   const tabBuild = document.getElementById('tab-build');
@@ -27,6 +28,21 @@
   const emptyBuildButton = document.getElementById('empty-build-button');
   const quizEmpty = document.getElementById('quiz-empty');
   const quizStage = document.getElementById('quiz-stage');
+  const answerPills = document.getElementById('answer-pills');
+  const markCorrectButton = document.getElementById('mark-correct');
+  const markMissedButton = document.getElementById('mark-missed');
+  const scorePage = document.getElementById('score-page');
+  const confetti = document.getElementById('confetti');
+  const scoreBadge = document.getElementById('score-badge');
+  const scoreTitle = document.getElementById('score-title');
+  const scoreDeckName = document.getElementById('score-deck-name');
+  const scorePercent = document.getElementById('score-percent');
+  const scoreFraction = document.getElementById('score-fraction');
+  const scoreMessage = document.getElementById('score-message');
+  const scoreMissed = document.getElementById('score-missed');
+  const scoreMissedList = document.getElementById('score-missed-list');
+  const retryButton = document.getElementById('retry-button');
+  const scoreBackButton = document.getElementById('score-back-button');
 
   // Search elements
   const searchInput = document.getElementById('search-input');
@@ -54,6 +70,7 @@
   let activeView = 'build';
   let currentIndex = 0;
   let isFlipped = false;
+  let showScore = false;
   let searchTimer = null;
   let searchController = null;
   let activeSearchRequestId = 0;
@@ -66,6 +83,7 @@
 
   function init() {
     clampIndex();
+    showScore = Boolean(activeDeck().scoreVisible);
     bindEvents();
     renderAll();
 
@@ -85,8 +103,26 @@
     tabBuild.addEventListener('click', () => setView('build'));
     tabQuiz.addEventListener('click', () => setView('quiz'));
     backButton.addEventListener('click', () => setView('build'));
-    goQuizButton.addEventListener('click', () => setView('quiz'));
+    goQuizButton.addEventListener('click', startQuizRun);
     emptyBuildButton.addEventListener('click', () => setView('build'));
+    retryButton.addEventListener('click', startQuizRun);
+    scoreBackButton.addEventListener('click', () => setView('build'));
+
+    markCorrectButton.addEventListener('click', () => recordResult('correct'));
+    markMissedButton.addEventListener('click', () => recordResult('missed'));
+    scoreMissedList.addEventListener('click', (event) => {
+      const chip = event.target.closest('button[data-bird-id]');
+      if (!chip) return;
+      const index = activeDeck().birds.findIndex((bird) => bird.id === Number(chip.dataset.birdId));
+      if (index < 0) return;
+      currentIndex = index;
+      isFlipped = false;
+      showScore = false;
+      activeDeck().scoreVisible = false;
+      saveState();
+      renderCard();
+      maybeLoadMeasurementsForCurrentCard();
+    });
 
     deckTabs.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-deck-id]');
@@ -128,6 +164,7 @@
       state.activeDeckId = state.decks[Math.min(index, state.decks.length - 1)].id;
       currentIndex = 0;
       isFlipped = false;
+      showScore = Boolean(activeDeck().scoreVisible);
       saveState();
       renderAll();
       deckStatus.textContent = 'Deleted deck "' + deck.name + '".';
@@ -173,24 +210,26 @@
 
     // Pointer-based swipe (works for touch and mouse drag)
     flashcard.addEventListener('pointerdown', onPointerDown);
-    flashcard.addEventListener('pointermove', onPointerMove);
     flashcard.addEventListener('pointerup', onPointerEnd);
-    flashcard.addEventListener('pointercancel', onPointerEnd);
+    flashcard.addEventListener('pointercancel', onPointerCancel);
     flashcard.addEventListener('pointerleave', (event) => {
-      if (pointerStart && event.pointerId === pointerStart.pointerId) {
+      if (event.pointerType === 'mouse' && pointerStart && event.pointerId === pointerStart.pointerId) {
         onPointerEnd(event);
       }
     });
 
     // Keyboard navigation for convenience on desktop
     document.addEventListener('keydown', (event) => {
-      if (activeView !== 'quiz' || shouldIgnoreGlobalKey(event)) return;
+      if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
         showPrevious();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         showNext();
+      } else if (isFlipped && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        recordResult(event.key === 'ArrowUp' ? 'correct' : 'missed');
       }
     });
   }
@@ -217,10 +256,23 @@
     } else {
       tabQuiz.setAttribute('aria-current', 'page');
       tabBuild.removeAttribute('aria-current');
+      showScore = Boolean(activeDeck().scoreVisible) && activeDeck().birds.length > 0;
       renderCard();
-      maybeLoadMeasurementsForCurrentCard();
+      if (!showScore) maybeLoadMeasurementsForCurrentCard();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function startQuizRun() {
+    const deck = activeDeck();
+    deck.results = {};
+    deck.scoreVisible = false;
+    currentIndex = 0;
+    isFlipped = false;
+    showScore = false;
+    saveState();
+    renderDeckList();
+    setView('quiz');
   }
 
   function selectDeck(deckId) {
@@ -228,6 +280,7 @@
     state.activeDeckId = deckId;
     currentIndex = 0;
     isFlipped = false;
+    showScore = Boolean(activeDeck().scoreVisible);
     saveState();
     renderAll();
     deckStatus.textContent = 'Selected "' + activeDeck().name + '".';
@@ -246,6 +299,7 @@
     state.activeDeckId = id;
     currentIndex = 0;
     isFlipped = false;
+    showScore = false;
     deckNameInput.value = '';
     saveState();
     renderAll();
@@ -271,6 +325,7 @@
     const count = activeDeck().birds.length;
     if (count === 0) {
       currentIndex = 0;
+      showScore = false;
     } else if (currentIndex >= count || currentIndex < 0) {
       currentIndex = Math.min(Math.max(currentIndex, 0), count - 1);
     }
@@ -498,6 +553,8 @@
     };
 
     deck.birds.push(deckBird);
+    deck.scoreVisible = false;
+    showScore = false;
     saveState();
     renderDeckTabs();
     renderDeckList();
@@ -595,6 +652,9 @@
       if (index >= 0) {
         currentIndex = index;
         isFlipped = false;
+        showScore = false;
+        activeDeck().scoreVisible = false;
+        saveState();
         renderCard();
         setView('quiz');
       }
@@ -607,6 +667,9 @@
     if (index < 0) return;
 
     const [removed] = deck.birds.splice(index, 1);
+    if (deck.results) delete deck.results[String(removed.id)];
+    deck.scoreVisible = false;
+    showScore = false;
     if (deck.birds.length === 0) {
       currentIndex = 0;
     } else if (index < currentIndex) {
@@ -685,8 +748,21 @@
     const hasCards = birds.length > 0;
     const bird = hasCards ? birds[currentIndex] : null;
 
+    if (showScore && hasCards) {
+      quizEmpty.hidden = true;
+      quizStage.hidden = true;
+      answerPills.hidden = true;
+      progress.hidden = true;
+      scorePage.hidden = false;
+      renderScore();
+      return;
+    }
+
+    scorePage.hidden = true;
+    progress.hidden = false;
     quizEmpty.hidden = hasCards;
     quizStage.hidden = !hasCards;
+    answerPills.hidden = !(hasCards && isFlipped);
 
     flashcard.classList.toggle('flipped', isFlipped);
     flashcard.setAttribute('aria-pressed', String(isFlipped));
@@ -794,11 +870,121 @@
   }
 
   function toggleFlip() {
-    if (activeDeck().birds.length === 0) return;
+    if (activeDeck().birds.length === 0 || showScore) return;
     isFlipped = !isFlipped;
     renderCard();
     if (isFlipped) {
       maybeLoadMeasurementsForCurrentCard();
+    }
+  }
+
+  function recordResult(outcome) {
+    if (showScore) return;
+    const deck = activeDeck();
+    const bird = deck.birds[currentIndex];
+    if (!bird) return;
+
+    if (!deck.results || typeof deck.results !== 'object') deck.results = {};
+    deck.results[String(bird.id)] = outcome;
+
+    if (currentIndex >= deck.birds.length - 1) {
+      showScore = true;
+      deck.scoreVisible = true;
+      saveState();
+      renderCard();
+      return;
+    }
+
+    saveState();
+    showNext();
+  }
+
+  function renderScore() {
+    const deck = activeDeck();
+    const results = deck.results || {};
+    const total = deck.birds.length;
+    let correct = 0;
+    let answered = 0;
+    const missedBirds = [];
+
+    for (const bird of deck.birds) {
+      const outcome = results[String(bird.id)];
+      if (outcome === 'correct') {
+        correct += 1;
+        answered += 1;
+      } else if (outcome === 'missed') {
+        answered += 1;
+        missedBirds.push(bird);
+      }
+    }
+
+    const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
+    let badge = '🦅';
+    let title = 'Eagle Eye!';
+    let message = 'Perfect field marks. You could lead the bird walk!';
+
+    if (percent === 100) {
+      badge = '🦅';
+      title = 'Eagle Eye!';
+      message = 'Perfect field marks. You could lead the bird walk!';
+    } else if (percent >= 80) {
+      badge = '🔭';
+      title = 'Sharp Birder!';
+      message = 'Almost flawless — just a few tricky birds left.';
+    } else if (percent >= 50) {
+      badge = '🐦';
+      title = 'Growing Flocks!';
+      message = 'Nice work! One more round and these will stick.';
+    } else if (correct > 0) {
+      badge = '🌿';
+      title = 'Curious Explorer!';
+      message = 'Every great birder starts somewhere. Give it another go!';
+    } else {
+      badge = '🐣';
+      title = 'Fresh Feathers!';
+      message = 'No worries — take another lap and study those ID marks.';
+    }
+
+    const skipped = total - answered;
+    if (skipped > 0) {
+      message += ' (' + skipped + ' skipped)';
+    }
+
+    scoreBadge.textContent = badge;
+    scoreTitle.textContent = title;
+    scoreDeckName.textContent = deck.name;
+    scorePercent.textContent = percent + '%';
+    scoreFraction.textContent = correct + ' / ' + total + ' correct';
+    scoreMessage.textContent = message;
+
+    scoreMissed.hidden = missedBirds.length === 0;
+    scoreMissedList.innerHTML = '';
+    for (const bird of missedBirds) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'score-missed-chip';
+      chip.dataset.birdId = String(bird.id);
+      chip.textContent = bird.commonName;
+      chip.setAttribute('aria-label', 'Practice ' + bird.commonName + ' again');
+      scoreMissedList.appendChild(chip);
+    }
+
+    launchConfetti();
+  }
+
+  function launchConfetti() {
+    confetti.innerHTML = '';
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const colors = ['#a9e6c9', '#f6d365', '#ff9b85', '#9ad7f5', '#d8b4f8', '#fffdf9'];
+    for (let i = 0; i < 36; i++) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + '%';
+      piece.style.background = colors[i % colors.length];
+      piece.style.setProperty('--fall-duration', (2.4 + Math.random() * 2).toFixed(2) + 's');
+      piece.style.setProperty('--fall-delay', (Math.random() * 1.1).toFixed(2) + 's');
+      confetti.appendChild(piece);
     }
   }
 
@@ -824,6 +1010,7 @@
 
   // Pointer swipe handling
   function onPointerDown(event) {
+    if (showScore) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (event.target.closest('a, button, textarea, input, label')) return;
 
@@ -835,9 +1022,10 @@
     };
   }
 
-  function onPointerMove(event) {
-    if (!pointerStart || event.pointerId !== pointerStart.pointerId) return;
-    // Don't prevent default so vertical scrolling and text selection still work.
+  function onPointerCancel(event) {
+    if (pointerStart && event.pointerId === pointerStart.pointerId) {
+      pointerStart = null;
+    }
   }
 
   function onPointerEnd(event) {
@@ -850,6 +1038,14 @@
 
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
+
+    // On the answer side, a quick vertical swipe records the self-reported result
+    if (isFlipped && absY >= SCORE_SWIPE_THRESHOLD_PX && absY > absX * 1.4 && elapsed < 900) {
+      suppressClick = true;
+      recordResult(dy < 0 ? 'correct' : 'missed');
+      window.setTimeout(() => { suppressClick = false; }, 0);
+      return;
+    }
 
     // Horizontal swipe: enough horizontal movement, mostly horizontal, and reasonably quick/intentional
     if (absX >= SWIPE_THRESHOLD_PX && absX > absY * 1.2 && elapsed < 1000) {
@@ -878,11 +1074,17 @@
         if (parsed && Array.isArray(parsed.decks) && parsed.decks.length > 0) {
           const decks = parsed.decks
             .filter((deck) => deck && typeof deck === 'object')
-            .map((deck) => ({
-              id: deck.id ? String(deck.id) : makeId('deck'),
-              name: String(deck.name || 'Untitled deck'),
-              birds: normalizeBirds(deck.birds)
-            }));
+            .map((deck) => {
+              const birds = normalizeBirds(deck.birds);
+              const validIds = new Set(birds.map((bird) => String(bird.id)));
+              return {
+                id: deck.id ? String(deck.id) : makeId('deck'),
+                name: String(deck.name || 'Untitled deck'),
+                birds,
+                results: normalizeResults(deck.results, validIds),
+                scoreVisible: Boolean(deck.scoreVisible) && birds.length > 0
+              };
+            });
           const activeDeckId = decks.some((deck) => deck.id === parsed.activeDeckId) ? parsed.activeDeckId : decks[0].id;
           return { decks, activeDeckId };
         }
@@ -894,7 +1096,9 @@
       const firstDeck = {
         id: makeId('deck'),
         name: 'My Birds',
-        birds: normalizeBirds(Array.isArray(legacyBirds) ? legacyBirds : [])
+        birds: normalizeBirds(Array.isArray(legacyBirds) ? legacyBirds : []),
+        results: {},
+        scoreVisible: false
       };
       const migrated = { decks: [firstDeck], activeDeckId: firstDeck.id };
       localStorage.setItem(DECKS_KEY, JSON.stringify(migrated));
@@ -902,9 +1106,20 @@
       return migrated;
     } catch (error) {
       console.warn('Could not load decks:', error);
-      const fallback = { id: makeId('deck'), name: 'My Birds', birds: [] };
+      const fallback = { id: makeId('deck'), name: 'My Birds', birds: [], results: {}, scoreVisible: false };
       return { decks: [fallback], activeDeckId: fallback.id };
     }
+  }
+
+  function normalizeResults(raw, validIds) {
+    const results = {};
+    if (!raw || typeof raw !== 'object') return results;
+    for (const [key, value] of Object.entries(raw)) {
+      if ((value === 'correct' || value === 'missed') && (!validIds || validIds.has(String(key)))) {
+        results[String(key)] = value;
+      }
+    }
+    return results;
   }
 
   function normalizeBirds(list) {

@@ -7,6 +7,8 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 - **Multiple decks**: create, rename, select, and delete named decks
 - **Build view**: search iNaturalist (prefers birds) and add birds to the selected deck
 - **Quiz view**: full-screen photo card with tap-to-flip, swipe left/right to change cards, a `<` overlay to return to deck building, and a card counter (e.g. `3/4`) in the top right
+- **Self-reported scoring**: on the answer side, tap `✓ Got it` / `✗ Miss it` (or swipe up/down) to record how you did; results are saved locally
+- **Score page**: after the last bird, a full-screen score summary with your percentage, a fun birder rank, confetti, missed birds to revisit, and a Play again button
 - When you add a bird, the app fetches and saves:
   - iNaturalist photo URL, attribution, license, and source link
   - Length, wingspan, and weight from BirdFYI (when available)
