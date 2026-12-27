@@ -29,7 +29,6 @@
   const quizEmpty = document.getElementById('quiz-empty');
   const quizStage = document.getElementById('quiz-stage');
   const answerPills = document.getElementById('answer-pills');
-  const markCorrectButton = document.getElementById('mark-correct');
   const markMissedButton = document.getElementById('mark-missed');
   const scorePage = document.getElementById('score-page');
   const confetti = document.getElementById('confetti');
@@ -108,7 +107,6 @@
     retryButton.addEventListener('click', startQuizRun);
     scoreBackButton.addEventListener('click', () => setView('build'));
 
-    markCorrectButton.addEventListener('click', () => recordResult('correct'));
     markMissedButton.addEventListener('click', () => recordResult('missed'));
     scoreMissedList.addEventListener('click', (event) => {
       const chip = event.target.closest('button[data-bird-id]');
@@ -762,6 +760,7 @@
     progress.hidden = false;
     quizEmpty.hidden = hasCards;
     quizStage.hidden = !hasCards;
+    // Only show the Miss pill on the answer side
     answerPills.hidden = !(hasCards && isFlipped);
 
     flashcard.classList.toggle('flipped', isFlipped);
@@ -1039,23 +1038,12 @@
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
 
-    // On the answer side, a quick vertical swipe records the self-reported result
-    if (isFlipped && absY >= SCORE_SWIPE_THRESHOLD_PX && absY > absX * 1.4 && elapsed < 900) {
-      suppressClick = true;
-      recordResult(dy < 0 ? 'correct' : 'missed');
-      window.setTimeout(() => { suppressClick = false; }, 0);
-      return;
-    }
-
-    // Horizontal swipe: enough horizontal movement, mostly horizontal, and reasonably quick/intentional
+    // Any swipe counts as "correct" (front or back), unless the user taps Miss.
     if (absX >= SWIPE_THRESHOLD_PX && absX > absY * 1.2 && elapsed < 1000) {
       suppressClick = true;
-      if (dx < 0) {
-        showNext();
-      } else {
-        showPrevious();
-      }
+      recordResult('correct');
       window.setTimeout(() => { suppressClick = false; }, 0);
+      return;
     }
   }
 
