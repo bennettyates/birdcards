@@ -90,7 +90,12 @@
       <!-- Quiz view (full screen) -->
       <section id="view-quiz" class="view" aria-label="Quiz" hidden>
         <section class="panel quiz-panel">
-          <button id="back-button" class="overlay-back" type="button" aria-label="Back to deck building">&lt;</button>
+          <button id="back-button" class="overlay-back" type="button" aria-label="Back to deck building">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="8" y="3" width="12" height="15" rx="2.5"/>
+              <path d="M5 7.5V18a2.5 2.5 0 0 0 2.5 2.5H16"/>
+            </svg>
+          </button>
           <p id="progress" class="overlay-progress">0/0</p>
 
           <div id="quiz-empty" class="deck-empty" hidden>

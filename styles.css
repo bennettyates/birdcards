@@ -543,11 +543,17 @@ a {
 
 .overlay-back {
   left: calc(14px + env(safe-area-inset-left, 0px));
-  font-size: 1.5rem;
-  line-height: 1;
-  padding: 0 14px 2px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+.overlay-back svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .overlay-progress {
