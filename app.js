@@ -7,6 +7,8 @@
   const SEARCH_DEBOUNCE_MS = 350;
   const SWIPE_THRESHOLD_PX = 45;
   const SCORE_SWIPE_THRESHOLD_PX = 60;
+  const PHOTO_URL_TIMEOUT_MS = 15000;
+  const CUSTOM_PHOTO_MAX_CHARS = 900000;
 
   // View elements
   const tabBuild = document.getElementById('tab-build');
@@ -61,6 +63,23 @@
   const idMarks = document.getElementById('id-marks');
   const cardAttribution = document.getElementById('card-attribution');
   const progress = document.getElementById('progress');
+  const changePhotoButton = document.getElementById('change-photo-button');
+
+  // Custom photo dialog elements
+  const photoDialog = document.getElementById('photo-dialog');
+  const photoDialogClose = document.getElementById('photo-dialog-close');
+  const photoDialogBird = document.getElementById('photo-dialog-bird');
+  const photoPreview = document.getElementById('photo-preview');
+  const photoPreviewEmpty = document.getElementById('photo-preview-empty');
+  const photoUrlForm = document.getElementById('photo-url-form');
+  const photoUrlInput = document.getElementById('photo-url-input');
+  const photoUrlLoad = document.getElementById('photo-url-load');
+  const photoFileInput = document.getElementById('photo-file-input');
+  const photoCreditInput = document.getElementById('photo-credit-input');
+  const photoDialogStatus = document.getElementById('photo-dialog-status');
+  const photoSaveButton = document.getElementById('photo-save-button');
+  const photoResetButton = document.getElementById('photo-reset-button');
+  const photoCancelButton = document.getElementById('photo-cancel-button');
 
   /** @type {{decks: Array<{id: string, name: string, birds: Array<DeckBird>}>, activeDeckId: string}} */
   let state = loadState();
@@ -77,6 +96,11 @@
   // Swipe tracking
   let pointerStart = null;
   let suppressClick = false;
+
+  // Custom photo dialog state
+  let photoTarget = null;
+  let pendingPhoto = null;
+  let photoLoadToken = 0;
 
   init();
 
@@ -216,8 +240,32 @@
       }
     });
 
+    // Custom photo dialog
+    changePhotoButton.addEventListener('click', () => {
+      if (showScore) return;
+      const bird = activeDeck().birds[currentIndex];
+      if (bird) openPhotoDialog(bird.id);
+    });
+    photoDialogClose.addEventListener('click', closePhotoDialog);
+    photoCancelButton.addEventListener('click', closePhotoDialog);
+    photoDialog.addEventListener('click', (event) => {
+      if (event.target === photoDialog) closePhotoDialog();
+    });
+    photoDialog.addEventListener('close', () => {
+      // Ignore a queued close event if the dialog has already been reopened
+      if (photoDialog.open) return;
+      photoLoadToken += 1;
+      photoTarget = null;
+      pendingPhoto = null;
+    });
+    photoUrlForm.addEventListener('submit', onPhotoUrlSubmit);
+    photoFileInput.addEventListener('change', onPhotoFileChange);
+    photoSaveButton.addEventListener('click', applyPendingPhoto);
+    photoResetButton.addEventListener('click', resetBirdPhoto);
+
     // Keyboard navigation for convenience on desktop
     document.addEventListener('keydown', (event) => {
+      if (photoDialog.open) return;
       if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -636,6 +684,12 @@
   }
 
   function onDeckListClick(event) {
+    const photoButton = event.target.closest('button[data-action="photo"]');
+    if (photoButton) {
+      openPhotoDialog(Number(photoButton.dataset.taxonId));
+      return;
+    }
+
     const removeButton = event.target.closest('button[data-action="remove"]');
     if (removeButton) {
       const id = Number(removeButton.dataset.taxonId);
@@ -761,30 +815,56 @@
         createMoveButton(bird, 'down', i === birds.length - 1)
       );
 
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'remove-chip';
-      remove.dataset.action = 'remove';
-      remove.dataset.taxonId = String(bird.id);
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', 'Remove ' + bird.commonName + ' from deck');
+      const actions = document.createElement('div');
+      actions.className = 'deck-item-actions';
 
-      item.append(thumb, info, reorder, remove);
+      const photo = createIconButton({
+        action: 'photo',
+        taxonId: bird.id,
+        label: 'Change photo for ' + bird.commonName,
+        tooltip: 'Change photo',
+        iconSvg: '<path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H5l1-1.5h4L11 4h1.5A1.5 1.5 0 0 1 14 5.5v7A1.5 1.5 0 0 1 12.5 14h-9A1.5 1.5 0 0 1 2 12.5z"/><circle cx="8" cy="9" r="2.5"/>'
+      });
+
+      const remove = createIconButton({
+        action: 'remove',
+        taxonId: bird.id,
+        label: 'Remove ' + bird.commonName + ' from deck',
+        tooltip: 'Remove from deck',
+        extraClass: 'remove-icon',
+        iconSvg: '<path d="M4 4l8 8M12 4l-8 8"/>'
+      });
+
+      actions.append(photo, remove);
+      item.append(thumb, info, reorder, actions);
       deckList.appendChild(item);
     }
   }
 
   function createMoveButton(bird, direction, disabled) {
+    const path = direction === 'up' ? '<path d="M3.5 10 8 5.5 12.5 10"/>' : '<path d="M3.5 6 8 10.5 12.5 6"/>';
+    return createIconButton({
+      action: 'move',
+      direction,
+      taxonId: bird.id,
+      label: 'Move ' + bird.commonName + ' ' + direction,
+      tooltip: direction === 'up' ? 'Move up' : 'Move down',
+      disabled,
+      iconSvg: path
+    });
+  }
+
+  function createIconButton({ action, direction, taxonId, label, tooltip, extraClass, disabled, iconSvg }) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'move-chip';
-    button.dataset.action = 'move';
-    button.dataset.direction = direction;
-    button.dataset.taxonId = String(bird.id);
-    button.disabled = disabled;
-    button.setAttribute('aria-label', 'Move ' + bird.commonName + ' ' + direction);
-    const path = direction === 'up' ? 'M3.5 10 8 5.5 12.5 10' : 'M3.5 6 8 10.5 12.5 6';
-    button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    button.className = 'move-chip' + (extraClass ? ' ' + extraClass : '');
+    button.dataset.action = action;
+    if (direction) button.dataset.direction = direction;
+    button.dataset.taxonId = String(taxonId);
+    button.disabled = Boolean(disabled);
+    button.setAttribute('aria-label', label);
+    button.title = tooltip;
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + iconSvg + '</svg>';
     return button;
   }
 
@@ -823,15 +903,15 @@
     }
 
     if (bird.imageUrl) {
+      cardImage.onerror = () => {
+        cardImage.classList.add('hidden');
+        cardPlaceholder.classList.remove('hidden');
+      };
       cardImage.src = bird.imageUrl;
       cardImage.alt = 'Bird photo — guess the species';
       cardImage.classList.remove('hidden');
       cardPlaceholder.classList.add('hidden');
       cardPlaceholder.innerHTML = '<span class="placeholder-bird" aria-hidden="true">🐦</span><span>No photo available</span>';
-      cardImage.onerror = () => {
-        cardImage.classList.add('hidden');
-        cardPlaceholder.classList.remove('hidden');
-      };
     } else {
       cardImage.removeAttribute('src');
       cardImage.alt = '';
@@ -1100,6 +1180,316 @@
     target.classList.toggle('error', Boolean(isError));
   }
 
+  // Custom photos (web URL or uploaded file)
+  function openPhotoDialog(birdId) {
+    const deck = activeDeck();
+    const bird = deck.birds.find((item) => item.id === birdId);
+    if (!bird) return;
+
+    photoTarget = { deckId: deck.id, birdId: bird.id };
+    pendingPhoto = null;
+    photoLoadToken += 1;
+
+    photoDialogBird.textContent = bird.commonName + (bird.scientificName ? ' · ' + bird.scientificName : '');
+    photoUrlInput.value = /^https?:/i.test(bird.imageUrl || '') ? bird.imageUrl : '';
+    photoFileInput.value = '';
+    photoCreditInput.value = bird.originalPhoto ? (bird.attribution || '') : '';
+    photoUrlLoad.disabled = false;
+    photoFileInput.disabled = false;
+    photoSaveButton.disabled = true;
+    photoResetButton.hidden = !bird.originalPhoto;
+    setPhotoDialogStatus(bird.originalPhoto ? 'Currently using a custom photo.' : '');
+    showPhotoPreview(bird.imageUrl || '');
+
+    if (typeof photoDialog.showModal === 'function') {
+      if (!photoDialog.open) photoDialog.showModal();
+    } else {
+      photoDialog.setAttribute('open', '');
+    }
+    photoDialog.focus();
+  }
+
+  function closePhotoDialog() {
+    if (typeof photoDialog.close === 'function' && photoDialog.open) {
+      photoDialog.close();
+    } else {
+      photoDialog.removeAttribute('open');
+    }
+    photoLoadToken += 1;
+    photoTarget = null;
+    pendingPhoto = null;
+  }
+
+  function showPhotoPreview(url) {
+    if (url) {
+      photoPreview.onerror = () => {
+        photoPreview.hidden = true;
+        photoPreviewEmpty.hidden = false;
+        photoPreviewEmpty.textContent = 'Preview unavailable';
+      };
+      photoPreview.src = url;
+      photoPreview.hidden = false;
+      photoPreviewEmpty.hidden = true;
+    } else {
+      photoPreview.removeAttribute('src');
+      photoPreview.hidden = true;
+      photoPreviewEmpty.hidden = false;
+      photoPreviewEmpty.textContent = 'No photo selected';
+    }
+  }
+
+  function setPhotoDialogStatus(message, isError) {
+    photoDialogStatus.textContent = message || '';
+    photoDialogStatus.classList.toggle('error', Boolean(isError));
+  }
+
+  function setPhotoDialogBusy(isBusy) {
+    photoUrlLoad.disabled = isBusy;
+    photoFileInput.disabled = isBusy;
+    if (isBusy) photoSaveButton.disabled = true;
+  }
+
+  async function onPhotoUrlSubmit(event) {
+    event.preventDefault();
+    if (!photoTarget) return;
+
+    const rawUrl = photoUrlInput.value.trim();
+    let parsed = null;
+    try {
+      parsed = new URL(rawUrl);
+    } catch (error) {
+      parsed = null;
+    }
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+      setPhotoDialogStatus('Enter a valid image URL starting with http:// or https://.', true);
+      photoUrlInput.focus();
+      return;
+    }
+
+    const url = parsed.href;
+    const token = ++photoLoadToken;
+    pendingPhoto = null;
+    setPhotoDialogBusy(true);
+    setPhotoDialogStatus('Loading preview...');
+
+    try {
+      await verifyImageLoads(url);
+      if (token !== photoLoadToken || !photoTarget) return;
+      pendingPhoto = { url, kind: 'url' };
+      showPhotoPreview(url);
+      setPhotoDialogStatus('Preview loaded. Tap Save photo to use it.');
+    } catch (error) {
+      if (token !== photoLoadToken || !photoTarget) return;
+      setPhotoDialogStatus((error && error.message) || 'Could not load that image URL.', true);
+    } finally {
+      if (token === photoLoadToken && photoTarget) {
+        setPhotoDialogBusy(false);
+        photoSaveButton.disabled = !pendingPhoto;
+      }
+    }
+  }
+
+  async function onPhotoFileChange(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file || !photoTarget) return;
+
+    if (file.type && !file.type.startsWith('image/')) {
+      setPhotoDialogStatus('Please choose an image file.', true);
+      return;
+    }
+
+    const token = ++photoLoadToken;
+    pendingPhoto = null;
+    setPhotoDialogBusy(true);
+    setPhotoDialogStatus('Preparing image...');
+
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      if (token !== photoLoadToken || !photoTarget) return;
+      pendingPhoto = { url: dataUrl, kind: 'file' };
+      showPhotoPreview(dataUrl);
+      setPhotoDialogStatus('Photo ready. Tap Save photo to use it.');
+    } catch (error) {
+      if (token !== photoLoadToken || !photoTarget) return;
+      console.warn('Could not process selected image:', error);
+      setPhotoDialogStatus('Could not read that image. Try a different photo or format.', true);
+    } finally {
+      if (token === photoLoadToken && photoTarget) {
+        setPhotoDialogBusy(false);
+        photoSaveButton.disabled = !pendingPhoto;
+      }
+    }
+  }
+
+  function verifyImageLoads(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const cleanup = () => {
+        window.clearTimeout(timer);
+        img.onload = null;
+        img.onerror = null;
+      };
+      const timer = window.setTimeout(() => {
+        cleanup();
+        img.src = '';
+        reject(new Error('That image took too long to load. Check the URL and try again.'));
+      }, PHOTO_URL_TIMEOUT_MS);
+
+      img.onload = () => {
+        cleanup();
+        if (img.naturalWidth === 0) {
+          reject(new Error('That URL did not return a usable image.'));
+          return;
+        }
+        resolve(url);
+      };
+      img.onerror = () => {
+        cleanup();
+        reject(new Error('Could not load that image. Make sure the link points directly to an image (e.g. .jpg, .png).'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function fileToDataUrl(file) {
+    const objectUrl = URL.createObjectURL(file);
+    let img;
+    try {
+      img = await new Promise((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error('Could not decode image file.'));
+        element.src = objectUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    const attempts = [
+      { maxDim: 1200, quality: 0.82 },
+      { maxDim: 900, quality: 0.74 },
+      { maxDim: 700, quality: 0.68 }
+    ];
+    let dataUrl = '';
+    for (const attempt of attempts) {
+      dataUrl = drawImageToDataUrl(img, attempt.maxDim, attempt.quality);
+      if (dataUrl.length <= CUSTOM_PHOTO_MAX_CHARS) break;
+    }
+    return dataUrl;
+  }
+
+  function drawImageToDataUrl(img, maxDim, quality) {
+    const naturalWidth = img.naturalWidth || 1;
+    const naturalHeight = img.naturalHeight || 1;
+    const scale = Math.min(1, maxDim / Math.max(naturalWidth, naturalHeight));
+    const width = Math.max(1, Math.round(naturalWidth * scale));
+    const height = Math.max(1, Math.round(naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', quality);
+  }
+
+  function currentPhotoSnapshot(bird) {
+    return {
+      imageUrl: bird.imageUrl || '',
+      thumbUrl: bird.thumbUrl || '',
+      photoUrl: bird.photoUrl || '',
+      attribution: bird.attribution || '',
+      licenseCode: bird.licenseCode || '',
+      sourceUrl: bird.sourceUrl || ''
+    };
+  }
+
+  function restorePhotoSnapshot(bird, snapshot) {
+    bird.imageUrl = snapshot.imageUrl;
+    bird.thumbUrl = snapshot.thumbUrl;
+    bird.photoUrl = snapshot.photoUrl;
+    bird.attribution = snapshot.attribution;
+    bird.licenseCode = snapshot.licenseCode;
+    bird.sourceUrl = snapshot.sourceUrl;
+  }
+
+  function applyPendingPhoto() {
+    if (!photoTarget || !pendingPhoto) return;
+    const { deckId, birdId } = photoTarget;
+    const bird = findBird(deckId, birdId);
+    if (!bird) {
+      closePhotoDialog();
+      return;
+    }
+
+    const credit = photoCreditInput.value.trim();
+    const isWebUrl = pendingPhoto.kind === 'url';
+    const previousSnapshot = currentPhotoSnapshot(bird);
+    const previousOriginal = bird.originalPhoto ? { ...bird.originalPhoto } : null;
+
+    if (!bird.originalPhoto) {
+      bird.originalPhoto = previousSnapshot;
+    }
+
+    bird.imageUrl = pendingPhoto.url;
+    // Uploaded data URLs are large, so reuse imageUrl for thumbnails instead of storing a second copy
+    bird.thumbUrl = isWebUrl ? pendingPhoto.url : '';
+    bird.photoUrl = isWebUrl ? pendingPhoto.url : '';
+    bird.attribution = credit || (isWebUrl ? 'Web photo' : 'My photo');
+    bird.licenseCode = '';
+    bird.sourceUrl = isWebUrl ? pendingPhoto.url : '';
+
+    if (!saveState()) {
+      restorePhotoSnapshot(bird, previousSnapshot);
+      if (previousOriginal) bird.originalPhoto = previousOriginal;
+      else delete bird.originalPhoto;
+      setPhotoDialogStatus('Could not save on this device (storage may be full). Try a web URL or smaller image.', true);
+      return;
+    }
+
+    const name = bird.commonName;
+    closePhotoDialog();
+    refreshAfterPhotoChange('Updated photo for "' + name + '".');
+  }
+
+  function resetBirdPhoto() {
+    if (!photoTarget) return;
+    const { deckId, birdId } = photoTarget;
+    const bird = findBird(deckId, birdId);
+    if (!bird || !bird.originalPhoto) {
+      closePhotoDialog();
+      return;
+    }
+
+    const previousSnapshot = currentPhotoSnapshot(bird);
+    const previousOriginal = bird.originalPhoto;
+
+    restorePhotoSnapshot(bird, previousOriginal);
+    delete bird.originalPhoto;
+
+    if (!saveState()) {
+      restorePhotoSnapshot(bird, previousSnapshot);
+      bird.originalPhoto = previousOriginal;
+      setPhotoDialogStatus('Could not save changes on this device.', true);
+      return;
+    }
+
+    const name = bird.commonName;
+    closePhotoDialog();
+    refreshAfterPhotoChange('Restored original photo for "' + name + '".');
+  }
+
+  function refreshAfterPhotoChange(message) {
+    renderDeckList();
+    renderCard();
+    if (activeView === 'build') {
+      setStatus(message, 'deck');
+    }
+  }
+
   // Storage
   function loadState() {
     try {
@@ -1166,11 +1556,19 @@
         commonName: String(item.commonName || item.name || 'Unknown bird'),
         scientificName: String(item.scientificName || ''),
         imageUrl: String(item.imageUrl || ''),
-        thumbUrl: String(item.thumbUrl || item.imageUrl || ''),
+        thumbUrl: String(item.thumbUrl || ''),
         photoUrl: String(item.photoUrl || ''),
         attribution: String(item.attribution || ''),
         licenseCode: String(item.licenseCode || ''),
         sourceUrl: String(item.sourceUrl || ('https://www.inaturalist.org/taxa/' + item.id)),
+        originalPhoto: item.originalPhoto && typeof item.originalPhoto === 'object' ? {
+          imageUrl: String(item.originalPhoto.imageUrl || ''),
+          thumbUrl: String(item.originalPhoto.thumbUrl || item.originalPhoto.imageUrl || ''),
+          photoUrl: String(item.originalPhoto.photoUrl || ''),
+          attribution: String(item.originalPhoto.attribution || ''),
+          licenseCode: String(item.originalPhoto.licenseCode || ''),
+          sourceUrl: String(item.originalPhoto.sourceUrl || '')
+        } : undefined,
         measurements: item.measurements && typeof item.measurements === 'object' ? {
           lengthCm: toNumberOrNull(item.measurements.lengthCm),
           wingspanCm: toNumberOrNull(item.measurements.wingspanCm),
@@ -1192,9 +1590,11 @@
         }))
       };
       localStorage.setItem(DECKS_KEY, JSON.stringify(toSave));
+      return true;
     } catch (error) {
       console.warn('Could not save decks:', error);
       setStatus('Could not save your decks on this device (storage may be full).', 'deck', true);
+      return false;
     }
   }
 })();

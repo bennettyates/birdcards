@@ -12,6 +12,7 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 - When you add a bird, the app fetches and saves:
   - iNaturalist photo URL, attribution, license, and source link
   - Length, wingspan, and weight from BirdFYI (when available)
+- **Custom photos**: replace any bird's photo with an image URL from the web or your own photo from your device, with an option to restore the original iNaturalist photo. Use the photo icon button in the deck list or `Change photo` on a flashcard
 - Write your own **ID marks** for each bird on the card back
 - Everything is stored locally on your device (`localStorage`) until you remove a bird or delete its deck
 

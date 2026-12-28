@@ -80,7 +80,7 @@
               </div>
               <span id="deck-count" class="count-pill">0 birds</span>
             </div>
-            <p class="hint">Saved on this device. Tap a bird to quiz it, or use the arrows to reorder it.</p>
+            <p class="hint">Saved on this device. Tap a bird to quiz it, or use the icons to reorder, change its photo, or remove it.</p>
             <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
             <button id="go-quiz-button" class="control-button primary full-width" type="button">Start quiz</button>
           </section>
@@ -114,6 +114,7 @@
                       <span>No photo available</span>
                     </div>
                     <a id="card-attribution" class="photo-attribution" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+                    <button id="change-photo-button" class="change-photo-button" type="button" aria-label="Change photo for this bird">Change photo</button>
                   </div>
                 </div>
 
@@ -187,6 +188,52 @@
       <p>Photos and attribution from <a href="https://www.inaturalist.org/" target="_blank" rel="noopener noreferrer">iNaturalist</a>; measurements from <a href="https://birdfyi.com/" target="_blank" rel="noopener noreferrer">BirdFYI</a>. Photo licenses belong to their original creators.</p>
     </footer>
   </div>
+
+  <!-- Custom photo dialog -->
+  <dialog id="photo-dialog" class="photo-dialog" aria-labelledby="photo-dialog-title" tabindex="-1">
+    <div class="photo-dialog-inner">
+      <div class="photo-dialog-header">
+        <div>
+          <p class="section-label">Custom photo</p>
+          <h2 id="photo-dialog-title">Change photo</h2>
+        </div>
+        <button id="photo-dialog-close" class="photo-dialog-close" type="button" aria-label="Close photo editor">&times;</button>
+      </div>
+      <p id="photo-dialog-bird" class="photo-dialog-bird"></p>
+
+      <div class="photo-preview-wrap">
+        <img id="photo-preview" class="photo-preview" alt="Preview of bird photo" hidden>
+        <div id="photo-preview-empty" class="photo-preview-empty">No photo selected</div>
+      </div>
+
+      <form id="photo-url-form" class="photo-field" novalidate>
+        <label class="search-label" for="photo-url-input">Image from the web</label>
+        <div class="photo-url-row">
+          <input id="photo-url-input" class="search-input photo-url-input" type="url" inputmode="url" placeholder="https://example.com/bird.jpg" autocomplete="off" spellcheck="false">
+          <button id="photo-url-load" class="control-button photo-preview-button" type="submit">Preview</button>
+        </div>
+      </form>
+
+      <div class="photo-field">
+        <label class="search-label" for="photo-file-input">Your own image</label>
+        <input id="photo-file-input" class="photo-file-input" type="file" accept="image/*">
+        <p class="photo-field-hint">Uploaded photos are resized and saved on this device.</p>
+      </div>
+
+      <div class="photo-field">
+        <label class="search-label" for="photo-credit-input">Photo credit (optional)</label>
+        <input id="photo-credit-input" class="search-input photo-url-input" type="text" maxlength="80" placeholder="e.g. Jane Birder" autocomplete="off">
+      </div>
+
+      <p id="photo-dialog-status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="photo-dialog-actions">
+        <button id="photo-save-button" class="control-button primary" type="button" disabled>Save photo</button>
+        <button id="photo-reset-button" class="control-button" type="button" hidden>Use original photo</button>
+        <button id="photo-cancel-button" class="control-button" type="button">Cancel</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="./app.js" defer></script>
 </body>

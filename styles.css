@@ -312,8 +312,7 @@ a {
 
 .ghost-button,
 .control-button,
-.add-button,
-.remove-chip {
+.add-button {
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 10px 12px;
@@ -324,22 +323,19 @@ a {
 
 .ghost-button:hover,
 .control-button:hover,
-.add-button:hover,
-.remove-chip:hover {
+.add-button:hover {
   background: #eaf1ee;
 }
 
 .ghost-button:active,
 .control-button:active,
-.add-button:active,
-.remove-chip:active {
+.add-button:active {
   transform: translateY(1px);
 }
 
 .ghost-button:focus-visible,
 .control-button:focus-visible,
 .add-button:focus-visible,
-.remove-chip:focus-visible,
 .tab:focus-visible,
 .deck-tab:focus-visible,
 .deck-name-input:focus-visible,
@@ -507,17 +503,21 @@ a {
   font-style: italic;
 }
 
-.remove-chip {
-  padding: 8px 10px;
+.reorder-controls,
+.deck-item-actions {
+  display: grid;
+  gap: 4px;
+}
+
+.move-chip.remove-icon {
   background: #fff7f5;
   border-color: #f0ddd8;
   color: #8a3a2c;
-  font-size: 0.9rem;
 }
 
-.reorder-controls {
-  display: grid;
-  gap: 4px;
+.move-chip.remove-icon:hover:not(:disabled) {
+  background: #fdece8;
+  border-color: #e4b5aa;
 }
 
 .move-chip {
@@ -627,6 +627,37 @@ a {
 }
 
 .flashcard.flipped .photo-attribution {
+  display: none;
+}
+
+.change-photo-button {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  padding: 5px 10px;
+  min-height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(15, 26, 23, 0.6);
+  color: rgba(255, 253, 249, 0.92);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.change-photo-button:hover {
+  background: rgba(15, 26, 23, 0.8);
+}
+
+.change-photo-button:focus-visible {
+  outline: 3px solid rgba(169, 230, 201, 0.8);
+  outline-offset: 2px;
+}
+
+.flashcard.flipped .change-photo-button {
   display: none;
 }
 
@@ -1165,6 +1196,181 @@ body.quiz-active .quiz-empty {
 
 .footer p {
   margin: 0;
+}
+
+/* Custom photo dialog */
+.photo-dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  border: 1px solid rgba(31, 45, 42, 0.14);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(15, 26, 23, 0.35);
+  overflow-y: auto;
+  outline: none;
+}
+
+.photo-dialog::backdrop {
+  background: rgba(15, 26, 23, 0.55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.photo-dialog-inner {
+  padding: 20px;
+}
+
+.photo-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.photo-dialog-header h2 {
+  margin: 4px 0 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  color: #1c3e37;
+}
+
+.photo-dialog-close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid #d5e3dc;
+  border-radius: 50%;
+  background: #f3f6f4;
+  color: #2b4942;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photo-dialog-close:hover {
+  background: #e6f0eb;
+}
+
+.photo-dialog-close:focus-visible {
+  outline: 3px solid rgba(31, 106, 90, 0.22);
+  outline-offset: 2px;
+}
+
+.photo-dialog-bird {
+  margin: 6px 0 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.photo-preview-wrap {
+  height: clamp(140px, 22vh, 200px);
+  margin-bottom: 12px;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  background: #101a17;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.photo-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.photo-preview-empty {
+  color: #bcd4cc;
+  font-size: 0.9rem;
+}
+
+.photo-field {
+  margin-bottom: 10px;
+}
+
+.photo-url-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.photo-url-input {
+  padding: 11px 12px;
+  font-size: 0.95rem;
+}
+
+.photo-url-row .photo-url-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.photo-dialog .photo-preview-button {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  background: var(--brand-soft);
+  border-color: #cfe3da;
+  color: var(--brand-dark);
+}
+
+.photo-dialog .photo-preview-button:hover:not(:disabled) {
+  background: #dbece5;
+}
+
+.photo-file-input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px dashed #bfd2c9;
+  border-radius: 12px;
+  background: #fbfefd;
+  font-size: 0.9rem;
+}
+
+.photo-file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 8px 12px;
+  border: 1px solid #cfe3da;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.photo-file-input:focus-visible {
+  outline: 3px solid rgba(31, 106, 90, 0.22);
+  outline-offset: 2px;
+}
+
+.photo-field-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+#photo-dialog-status {
+  margin: 0 0 12px;
+}
+
+#photo-dialog-status:empty {
+  display: none;
+}
+
+.photo-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-dialog .photo-dialog-actions .control-button {
+  flex: 1 1 96px;
+  min-height: 44px;
+  padding: 10px 10px;
+  font-size: 0.9rem;
 }
 
 /* Larger screens */
