@@ -581,6 +581,10 @@ a {
   pointer-events: none;
 }
 
+.flashcard.flipped .photo-attribution {
+  display: none;
+}
+
 .answer-pills {
   position: fixed;
   left: 0;
