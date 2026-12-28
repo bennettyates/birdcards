@@ -475,8 +475,8 @@ a {
 
 .deck-item {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
-  gap: 12px;
+  grid-template-columns: 56px 1fr auto auto;
+  gap: 10px;
   align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid #ebefed;
@@ -513,6 +513,45 @@ a {
   border-color: #f0ddd8;
   color: #8a3a2c;
   font-size: 0.9rem;
+}
+
+.reorder-controls {
+  display: grid;
+  gap: 4px;
+}
+
+.move-chip {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cddbd4;
+  border-radius: 8px;
+  background: #f3f8f5;
+  color: #2f5b50;
+  cursor: pointer;
+  transition: transform var(--transition), background-color var(--transition), border-color var(--transition), opacity var(--transition);
+}
+
+.move-chip:hover:not(:disabled) {
+  background: #e6f1ec;
+  border-color: #9ec2b5;
+}
+
+.move-chip:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.move-chip:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.move-chip:focus-visible {
+  outline: 3px solid rgba(31, 106, 90, 0.22);
+  outline-offset: 2px;
 }
 
 /* Quiz / flashcard */

@@ -643,6 +643,13 @@
       return;
     }
 
+    const moveButton = event.target.closest('button[data-action="move"]');
+    if (moveButton) {
+      const id = Number(moveButton.dataset.taxonId);
+      moveBirdInDeck(id, moveButton.dataset.direction === 'up' ? -1 : 1);
+      return;
+    }
+
     const selectButton = event.target.closest('button[data-action="select"]');
     if (selectButton) {
       const id = Number(selectButton.dataset.taxonId);
@@ -657,6 +664,25 @@
         setView('quiz');
       }
     }
+  }
+
+  function moveBirdInDeck(id, direction) {
+    const deck = activeDeck();
+    const index = deck.birds.findIndex((item) => item.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= deck.birds.length) return;
+
+    const activeBirdId = deck.birds[currentIndex] ? deck.birds[currentIndex].id : null;
+    const [bird] = deck.birds.splice(index, 1);
+    deck.birds.splice(target, 0, bird);
+    if (activeBirdId !== null) {
+      currentIndex = deck.birds.findIndex((item) => item.id === activeBirdId);
+    }
+
+    saveState();
+    renderDeckList();
+    renderCard();
+    setStatus('Moved "' + bird.commonName + '" ' + (direction < 0 ? 'up' : 'down') + ' in "' + deck.name + '".', 'deck');
   }
 
   function removeBirdFromDeck(id) {
@@ -728,6 +754,13 @@
       info.append(name, scientific);
       info.setAttribute('aria-label', 'Quiz ' + bird.commonName);
 
+      const reorder = document.createElement('div');
+      reorder.className = 'reorder-controls';
+      reorder.append(
+        createMoveButton(bird, 'up', i === 0),
+        createMoveButton(bird, 'down', i === birds.length - 1)
+      );
+
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'remove-chip';
@@ -736,9 +769,23 @@
       remove.textContent = 'Remove';
       remove.setAttribute('aria-label', 'Remove ' + bird.commonName + ' from deck');
 
-      item.append(thumb, info, remove);
+      item.append(thumb, info, reorder, remove);
       deckList.appendChild(item);
     }
+  }
+
+  function createMoveButton(bird, direction, disabled) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'move-chip';
+    button.dataset.action = 'move';
+    button.dataset.direction = direction;
+    button.dataset.taxonId = String(bird.id);
+    button.disabled = disabled;
+    button.setAttribute('aria-label', 'Move ' + bird.commonName + ' ' + direction);
+    const path = direction === 'up' ? 'M3.5 10 8 5.5 12.5 10' : 'M3.5 6 8 10.5 12.5 6';
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    return button;
   }
 
   function renderCard() {
