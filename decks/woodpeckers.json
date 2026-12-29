@@ -1,0 +1,91 @@
+{
+  "format": "birdcards-deck",
+  "version": 1,
+  "name": "Woodpeckers",
+  "birds": [
+    {
+      "id": 792988,
+      "commonName": "Downy Woodpecker",
+      "scientificName": "Dryobates pubescens",
+      "imageUrl": "https://static.inaturalist.org/photos/25544008/medium.jpeg",
+      "thumbUrl": "https://static.inaturalist.org/photos/25544008/square.jpeg",
+      "photoUrl": "https://static.inaturalist.org/photos/25544008/square.jpeg",
+      "attribution": "(c) César Andrés Castillo, all rights reserved, uploaded by César Andrés Castillo",
+      "licenseCode": "",
+      "sourceUrl": "https://www.inaturalist.org/taxa/792988",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    },
+    {
+      "id": 1651487,
+      "commonName": "Hairy Woodpecker",
+      "scientificName": "Leuconotopicus villosus",
+      "imageUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/1275/medium.jpg",
+      "thumbUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/1275/square.jpg",
+      "photoUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/1275/square.jpg",
+      "attribution": "(c) Gavan Watson, some rights reserved (CC BY-NC-SA)",
+      "licenseCode": "cc-by-nc-sa",
+      "sourceUrl": "https://www.inaturalist.org/taxa/1651487",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    },
+    {
+      "id": 18205,
+      "commonName": "Red-bellied Woodpecker",
+      "scientificName": "Melanerpes carolinus",
+      "imageUrl": "https://static.inaturalist.org/photos/383227697/medium.jpeg",
+      "thumbUrl": "https://static.inaturalist.org/photos/383227697/square.jpeg",
+      "photoUrl": "https://static.inaturalist.org/photos/383227697/square.jpeg",
+      "attribution": "(c) Juan Miguel Artigas Azas, all rights reserved, uploaded by Juan Miguel Artigas Azas",
+      "licenseCode": "",
+      "sourceUrl": "https://www.inaturalist.org/taxa/18205",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    },
+    {
+      "id": 17855,
+      "commonName": "Pileated Woodpecker",
+      "scientificName": "Dryocopus pileatus",
+      "imageUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/168915535/medium.jpg",
+      "thumbUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/168915535/square.jpg",
+      "photoUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/168915535/square.jpg",
+      "attribution": "(c) Joshlaymon, some rights reserved (CC BY-SA)",
+      "licenseCode": "cc-by-sa",
+      "sourceUrl": "https://www.inaturalist.org/taxa/17855",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    },
+    {
+      "id": 18236,
+      "commonName": "Northern Flicker",
+      "scientificName": "Colaptes auratus",
+      "imageUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/123812445/medium.jpg",
+      "thumbUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/123812445/square.jpg",
+      "photoUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/123812445/square.jpg",
+      "attribution": "(c) Kala Murphy King, some rights reserved (CC BY-NC-ND), uploaded by Kala Murphy King",
+      "licenseCode": "cc-by-nc-nd",
+      "sourceUrl": "https://www.inaturalist.org/taxa/18236",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    },
+    {
+      "id": 18463,
+      "commonName": "Yellow-bellied Sapsucker",
+      "scientificName": "Sphyrapicus varius",
+      "imageUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/294094189/medium.jpeg",
+      "thumbUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/294094189/square.jpeg",
+      "photoUrl": "https://inaturalist-open-data.s3.amazonaws.com/photos/294094189/square.jpeg",
+      "attribution": "(c) scaup, some rights reserved (CC BY)",
+      "licenseCode": "cc-by",
+      "sourceUrl": "https://www.inaturalist.org/taxa/18463",
+      "measurements": null,
+      "measurementsLoaded": false,
+      "idMarks": ""
+    }
+  ]
+}

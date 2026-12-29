@@ -11,6 +11,8 @@
   const SCORE_SWIPE_THRESHOLD_PX = 60;
   const PHOTO_URL_TIMEOUT_MS = 15000;
   const CUSTOM_PHOTO_MAX_CHARS = 900000;
+  const FEATURED_DECKS_MANIFEST_URL = './decks/index.json';
+  const FEATURED_DECK_FETCH_TIMEOUT_MS = 20000;
 
   // View elements
   const viewBuild = document.getElementById('view-build');
@@ -22,6 +24,16 @@
   const newDeckButton = document.getElementById('new-deck-button');
   const renameDeckButton = document.getElementById('rename-deck-button');
   const deleteDeckButton = document.getElementById('delete-deck-button');
+  const exportDeckButton = document.getElementById('export-deck-button');
+  const importDeckButton = document.getElementById('import-deck-button');
+  const importDeckInput = document.getElementById('import-deck-input');
+  const importDialog = document.getElementById('import-dialog');
+  const importDialogClose = document.getElementById('import-dialog-close');
+  const importDialogDone = document.getElementById('import-dialog-done');
+  const importFromFileButton = document.getElementById('import-from-file-button');
+  const importDialogStatus = document.getElementById('import-dialog-status');
+  const featuredDecksList = document.getElementById('featured-decks-list');
+  const featuredDecksStatus = document.getElementById('featured-decks-status');
   const deckStatus = document.getElementById('deck-status');
   const deckCount = document.getElementById('deck-count');
   const deckList = document.getElementById('deck-list');
@@ -112,6 +124,12 @@
   let photoLoadToken = 0;
   let savingBirdEdits = false;
 
+  // Featured deck import dialog state
+  let featuredEntries = [];
+  let featuredManifestToken = 0;
+  let featuredImportingFile = null;
+  const addedFeaturedFiles = new Set();
+
   init();
 
   function init() {
@@ -188,6 +206,23 @@
     });
 
     on(newDeckButton, 'click', createDeckFromInput);
+    on(exportDeckButton, 'click', exportActiveDeck);
+    on(importDeckButton, 'click', openImportDialog);
+    on(importDeckInput, 'change', onImportDeckFileChange);
+    on(importDialogClose, 'click', closeImportDialog);
+    on(importDialogDone, 'click', closeImportDialog);
+    on(importFromFileButton, 'click', () => {
+      closeImportDialog();
+      if (importDeckInput) importDeckInput.click();
+    });
+    on(importDialog, 'click', (event) => {
+      if (event.target === importDialog) closeImportDialog();
+    });
+    on(importDialog, 'close', () => {
+      featuredManifestToken += 1;
+      featuredImportingFile = null;
+    });
+    on(featuredDecksList, 'click', onFeaturedDecksClick);
     on(deckNameInput, 'keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -303,7 +338,7 @@
 
     // Keyboard navigation for convenience on desktop
     on(document, 'keydown', (event) => {
-      if (photoDialog && photoDialog.open) return;
+      if ((photoDialog && photoDialog.open) || (importDialog && importDialog.open)) return;
       if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -387,6 +422,366 @@
 
   function makeId(prefix) {
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  // Single-deck JSON export / import
+  const DECK_EXPORT_FORMAT = 'birdcards-deck';
+
+  function deckExportFilename(name) {
+    const slug = String(name || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return (slug || 'bird-deck') + '.json';
+  }
+
+  function exportActiveDeck() {
+    const deck = activeDeck();
+    if (!deck) return;
+
+    const birds = deck.birds.map((bird) => {
+      const clean = {};
+      for (const [key, value] of Object.entries(bird)) {
+        if (key !== '_measurementsLoading' && value !== undefined) clean[key] = value;
+      }
+      return clean;
+    });
+
+    const payload = {
+      format: DECK_EXPORT_FORMAT,
+      version: 1,
+      name: deck.name,
+      birds
+    };
+
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const filename = deckExportFilename(deck.name);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      const count = deck.birds.length;
+      setStatus('Exported "' + deck.name + '" (' + count + (count === 1 ? ' bird' : ' birds') + ') to ' + filename + '.', 'deck', false);
+    } catch (error) {
+      console.warn('Could not export deck:', error);
+      setStatus('Could not export this deck. Please try again.', 'deck', true);
+    }
+  }
+
+  function parseImportedDeck(text, sourceName) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error('that file is not valid JSON.');
+    }
+
+    let rawDeck = null;
+    if (Array.isArray(data)) {
+      rawDeck = { name: '', birds: data };
+    } else if (data && typeof data === 'object') {
+      if (data.deck && typeof data.deck === 'object' && Array.isArray(data.deck.birds)) {
+        rawDeck = data.deck;
+      } else if (Array.isArray(data.birds)) {
+        rawDeck = data;
+      }
+    }
+
+    if (!rawDeck) {
+      throw new Error('no deck found. Expected a deck JSON file with a "birds" list.');
+    }
+
+    const rawName = typeof rawDeck.name === 'string' ? rawDeck.name.trim() : '';
+    const fallbackName = sourceName ? String(sourceName).replace(/\.json$/i, '').trim() : '';
+    const baseName = (rawName || fallbackName || 'Imported deck').slice(0, 40) || 'Imported deck';
+
+    // Repair missing or duplicate bird IDs so edit/remove always target the right bird
+    const usedIds = new Set();
+    let nextFallbackId = -1;
+    const cleanedBirds = [];
+    for (const item of rawDeck.birds) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      let id = Number(item.id);
+      if (!Number.isFinite(id) || id === 0 || usedIds.has(id)) {
+        while (usedIds.has(nextFallbackId)) nextFallbackId -= 1;
+        id = nextFallbackId;
+      }
+      usedIds.add(id);
+      cleanedBirds.push({ ...item, id });
+    }
+
+    return { name: baseName, birds: normalizeBirds(cleanedBirds) };
+  }
+
+  function uniqueImportedDeckName(baseName) {
+    const existingNames = new Set(state.decks.map((deck) => String(deck.name).toLowerCase()));
+    if (!existingNames.has(baseName.toLowerCase())) return baseName;
+
+    for (let i = 0; i < 1000; i++) {
+      const suffix = i === 0 ? ' (imported)' : ' (imported ' + (i + 1) + ')';
+      const candidate = baseName.slice(0, Math.max(1, 60 - suffix.length)).trimEnd() + suffix;
+      if (!existingNames.has(candidate.toLowerCase())) return candidate;
+    }
+    return baseName + ' ' + Date.now();
+  }
+
+  function addImportedDeck(parsed) {
+    const previousActiveId = state.activeDeckId;
+    const id = makeId('deck');
+    const name = uniqueImportedDeckName(parsed.name);
+    const newDeck = { id, name, birds: parsed.birds, results: {}, scoreVisible: false };
+    state.decks.push(newDeck);
+    state.activeDeckId = id;
+
+    if (!saveState()) {
+      state.decks = state.decks.filter((deck) => deck.id !== id);
+      state.activeDeckId = previousActiveId;
+      renderAll();
+      return { ok: false, name, count: 0 };
+    }
+
+    currentIndex = 0;
+    isFlipped = false;
+    showScore = false;
+    quizOrderIds = [];
+    renderAll();
+    return { ok: true, name, count: newDeck.birds.length };
+  }
+
+  function birdCountLabel(count) {
+    return count + (count === 1 ? ' bird' : ' birds');
+  }
+
+  async function onImportDeckFileChange(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    importDeckButton.disabled = true;
+    try {
+      const text = await file.text();
+      const parsed = parseImportedDeck(text, file.name);
+      const result = addImportedDeck(parsed);
+      if (!result.ok) {
+        setStatus('Could not import "' + result.name + '" (device storage may be full).', 'deck', true);
+        return;
+      }
+      setStatus('Imported "' + result.name + '" (' + birdCountLabel(result.count) + ') as a new deck.', 'deck', false);
+    } catch (error) {
+      console.warn('Could not import deck:', error);
+      const reason = (error && error.message) || 'invalid file.';
+      setStatus('Could not import "' + file.name + '": ' + reason, 'deck', true);
+    } finally {
+      importDeckButton.disabled = false;
+    }
+  }
+
+  function openImportDialog() {
+    if (!importDialog) return;
+    addedFeaturedFiles.clear();
+    featuredImportingFile = null;
+    featuredEntries = [];
+    setImportDialogStatus('');
+    if (importFromFileButton) importFromFileButton.disabled = false;
+
+    if (typeof importDialog.showModal === 'function') {
+      if (!importDialog.open) importDialog.showModal();
+    } else {
+      importDialog.setAttribute('open', '');
+    }
+    importDialog.focus();
+    loadFeaturedDecks();
+  }
+
+  function closeImportDialog() {
+    if (!importDialog) return;
+    if (typeof importDialog.close === 'function' && importDialog.open) {
+      importDialog.close();
+    } else {
+      importDialog.removeAttribute('open');
+    }
+    featuredManifestToken += 1;
+    featuredImportingFile = null;
+  }
+
+  function setImportDialogStatus(message, isError) {
+    if (!importDialogStatus) return;
+    importDialogStatus.textContent = message || '';
+    importDialogStatus.classList.toggle('error', Boolean(isError));
+  }
+
+  // Only allow relative paths inside ./decks/ (no external URLs, no parent traversal)
+  function isSafeFeaturedFile(file) {
+    return typeof file === 'string'
+      && file.trim().length > 0
+      && !file.startsWith('/')
+      && !file.includes('://')
+      && !file.includes('\\')
+      && !file.split('/').includes('..');
+  }
+
+  function featuredDeckUrl(file) {
+    return './decks/' + file.split('/').map(encodeURIComponent).join('/');
+  }
+
+  function normalizeFeaturedEntry(item) {
+    if (!item || typeof item !== 'object') return null;
+    const file = typeof item.file === 'string' ? item.file.trim() : '';
+    if (!isSafeFeaturedFile(file)) return null;
+    const name = typeof item.name === 'string' && item.name.trim()
+      ? item.name.trim()
+      : file.split('/').pop().replace(/\.json$/i, '');
+    const description = typeof item.description === 'string' ? item.description.trim() : '';
+    const countNum = Number(item.count);
+    const count = Number.isFinite(countNum) && countNum > 0 ? Math.floor(countNum) : null;
+    return { file, name, description, count };
+  }
+
+  async function loadFeaturedDecks() {
+    if (!featuredDecksList || !featuredDecksStatus) return;
+    const token = ++featuredManifestToken;
+    featuredEntries = [];
+    featuredDecksList.innerHTML = '';
+    featuredDecksStatus.classList.remove('error');
+    featuredDecksStatus.textContent = 'Loading featured decks...';
+
+    try {
+      const response = await fetch(FEATURED_DECKS_MANIFEST_URL, {
+        cache: 'no-cache',
+        credentials: 'same-origin'
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      if (token !== featuredManifestToken || (importDialog && !importDialog.open)) return;
+
+      const rawList = Array.isArray(data) ? data : (data && Array.isArray(data.decks) ? data.decks : []);
+      featuredEntries = rawList.map(normalizeFeaturedEntry).filter(Boolean);
+      featuredDecksStatus.textContent = '';
+      if (featuredEntries.length === 0) {
+        featuredDecksStatus.textContent = 'No featured decks are listed yet. You can import a JSON file below.';
+      }
+      renderFeaturedDecks();
+    } catch (error) {
+      if (token !== featuredManifestToken) return;
+      featuredDecksList.innerHTML = '';
+      featuredDecksStatus.textContent = 'Could not load featured decks right now. Check your connection, or import from a file below.';
+      featuredDecksStatus.classList.add('error');
+    }
+  }
+
+  function renderFeaturedDecks() {
+    if (!featuredDecksList) return;
+    featuredDecksList.innerHTML = '';
+
+    for (const entry of featuredEntries) {
+      const li = document.createElement('li');
+      li.className = 'featured-deck-item';
+
+      const info = document.createElement('div');
+      info.className = 'featured-deck-info';
+
+      const name = document.createElement('p');
+      name.className = 'featured-deck-name';
+      name.textContent = entry.name;
+      info.appendChild(name);
+
+      if (entry.count !== null) {
+        const meta = document.createElement('p');
+        meta.className = 'featured-deck-meta';
+        meta.textContent = birdCountLabel(entry.count);
+        info.appendChild(meta);
+      }
+
+      if (entry.description) {
+        const desc = document.createElement('p');
+        desc.className = 'featured-deck-desc';
+        desc.textContent = entry.description;
+        info.appendChild(desc);
+      }
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'control-button primary featured-deck-add';
+      button.dataset.featuredFile = entry.file;
+      button.setAttribute('aria-label', 'Add featured deck "' + entry.name + '"');
+
+      li.append(info, button);
+      featuredDecksList.appendChild(li);
+    }
+
+    updateFeaturedDeckButtons();
+  }
+
+  function updateFeaturedDeckButtons() {
+    if (!featuredDecksList) return;
+    const busy = featuredImportingFile !== null;
+    for (const button of featuredDecksList.querySelectorAll('button[data-featured-file]')) {
+      const file = button.dataset.featuredFile;
+      const alreadyAdded = addedFeaturedFiles.has(file);
+      const isImportingThis = featuredImportingFile === file;
+      button.disabled = busy || alreadyAdded;
+      button.textContent = isImportingThis ? 'Adding...' : (alreadyAdded ? 'Added' : 'Add');
+    }
+    if (importFromFileButton) importFromFileButton.disabled = busy;
+  }
+
+  function onFeaturedDecksClick(event) {
+    const button = event.target.closest('button[data-featured-file]');
+    if (!button || button.disabled) return;
+    importFeaturedDeck(button.dataset.featuredFile);
+  }
+
+  async function importFeaturedDeck(file) {
+    if (!isSafeFeaturedFile(file) || featuredImportingFile) return;
+    const entry = featuredEntries.find((item) => item.file === file);
+    const label = entry ? entry.name : file;
+
+    featuredImportingFile = file;
+    updateFeaturedDeckButtons();
+    setImportDialogStatus('');
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), FEATURED_DECK_FETCH_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(featuredDeckUrl(file), {
+        cache: 'no-cache',
+        credentials: 'same-origin',
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error('could not download the deck (HTTP ' + response.status + ').');
+      const text = await response.text();
+      const parsed = parseImportedDeck(text, file);
+      const result = addImportedDeck(parsed);
+      if (!result.ok) {
+        setImportDialogStatus('Could not add "' + result.name + '" (device storage may be full).', true);
+        return;
+      }
+
+      addedFeaturedFiles.add(file);
+      const message = 'Added "' + result.name + '" (' + birdCountLabel(result.count) + ') as a new deck.';
+      setImportDialogStatus(message, false);
+      setStatus(message, 'deck', false);
+    } catch (error) {
+      console.warn('Could not import featured deck:', error);
+      const reason = (error && error.name === 'AbortError')
+        ? 'request timed out. Check your connection and try again.'
+        : ((error && error.message) || 'invalid deck file.');
+      setImportDialogStatus('Could not import "' + label + '": ' + reason, true);
+    } finally {
+      window.clearTimeout(timeoutId);
+      featuredImportingFile = null;
+      updateFeaturedDeckButtons();
+    }
   }
 
   function renderAll() {
@@ -1682,7 +2077,7 @@
         photoUrl: String(item.photoUrl || ''),
         attribution: String(item.attribution || ''),
         licenseCode: String(item.licenseCode || ''),
-        sourceUrl: String(item.sourceUrl || ('https://www.inaturalist.org/taxa/' + item.id)),
+        sourceUrl: String(item.sourceUrl || (Number(item.id) > 0 ? 'https://www.inaturalist.org/taxa/' + item.id : '')),
         originalPhoto: item.originalPhoto && typeof item.originalPhoto === 'object' ? {
           imageUrl: String(item.originalPhoto.imageUrl || ''),
           thumbUrl: String(item.originalPhoto.thumbUrl || item.originalPhoto.imageUrl || ''),

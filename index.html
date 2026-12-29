@@ -44,6 +44,12 @@
             <button id="delete-deck-button" class="control-button danger-button" type="button">Delete</button>
           </div>
           <p class="hint">The name field applies to the selected deck: edit it and tap <strong>Rename</strong>, or type a new name and tap <strong>New deck</strong>.</p>
+          <div class="deck-io-row">
+            <button id="export-deck-button" class="control-button deck-io-button" type="button">Export deck</button>
+            <button id="import-deck-button" class="control-button deck-io-button" type="button">Import deck</button>
+            <input id="import-deck-input" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p class="hint">Export saves the selected deck as a JSON file (including custom photos and ID marks). Import opens a dialog to add a featured deck or load one from a JSON file.</p>
           <p id="deck-status" class="status" role="status" aria-live="polite"></p>
         </section>
 
@@ -260,6 +266,32 @@
         <button id="photo-save-button" class="control-button primary" type="button">Save changes</button>
         <button id="photo-reset-button" class="control-button" type="button" hidden>Use original photo</button>
         <button id="photo-cancel-button" class="control-button" type="button">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Import deck dialog (Build mode): featured decks from the repo or a JSON file -->
+  <dialog id="import-dialog" class="photo-dialog import-dialog" aria-labelledby="import-dialog-title" tabindex="-1">
+    <div class="photo-dialog-inner">
+      <div class="photo-dialog-header">
+        <div>
+          <p class="section-label">Add a deck</p>
+          <h2 id="import-dialog-title">Import a deck</h2>
+        </div>
+        <button id="import-dialog-close" class="photo-dialog-close" type="button" aria-label="Close import dialog">&times;</button>
+      </div>
+
+      <p id="import-dialog-status" class="status" role="status" aria-live="polite"></p>
+
+      <p class="import-section-heading">Featured decks</p>
+      <p id="featured-decks-status" class="status" role="status" aria-live="polite"></p>
+      <ul id="featured-decks-list" class="featured-decks-list" aria-label="Featured decks"></ul>
+
+      <p class="import-section-heading">From a file</p>
+      <p class="import-file-hint">Choose a deck JSON file from this device (for example, one you exported and shared here).</p>
+      <div class="import-dialog-actions">
+        <button id="import-from-file-button" class="control-button primary" type="button">From file</button>
+        <button id="import-dialog-done" class="control-button" type="button">Done</button>
       </div>
     </div>
   </dialog>

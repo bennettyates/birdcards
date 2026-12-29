@@ -5,6 +5,7 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 ## Features
 
 - **Multiple decks**: create, rename, select, and delete named decks
+- **Export / import decks**: export the selected deck (bird details, measurements, ID marks, and custom photos) to a JSON file. **Import deck** opens a dialog where you can add a featured deck from the repo (`decks/`) or tap **From file** to load a deck JSON file from your device — both add a new deck without overwriting your existing decks (name collisions get an "(imported)" suffix)
 - **Build view**: search iNaturalist (filtered to birds), add birds to the selected deck, and browse them listed alphabetically by name. Click a bird to edit its details; use the X icon to remove it
 - **Edit bird**: in Build mode, click a bird to open an editor for its common name, scientific name, length/wingspan/weight measurements, ID marks, and photo (change via a web image URL with optional preview or an uploaded file, with optional photo credit, or restore the original iNaturalist photo). Changes save together when you press **Save changes**
 - **Start quiz**: press the **Start quiz** button in the Build view to begin a quiz
@@ -40,6 +41,30 @@ Then open:
    - **Branch**: `main` (or your default branch) and `/ (root)`
 4. Save. GitHub will publish the site at your Pages URL. No manual cache-busting or version strings are needed — `index.html` fetches `app.js` fresh from the server on each load, and `app.js` safely handles older cached markup.
 
+## Adding featured decks
+
+Featured decks appear in the **Import deck** dialog and are fetched from the `decks/` folder in this repository.
+
+1. Build a deck in the app (its photos, attributions, measurements, and ID marks are saved with it) and click **Export deck**.
+2. Put the exported `.json` file in `decks/` (use lowercase hyphenated filenames, e.g. `decks/warblers.json`). Prefer iNaturalist/web photo URLs over large uploaded photos so files and browser storage stay small.
+3. Add an entry to `decks/index.json`:
+
+   ```json
+   {
+     "decks": [
+       {
+         "file": "warblers.json",
+         "name": "Warblers",
+         "description": "Short description shown under the deck name.",
+         "count": 10
+       }
+     ]
+   }
+   ```
+
+   `file` is required and must be a path relative to `decks/`. `name`, `description`, and `count` (bird count displayed next to the title) are optional; `name` falls back to the filename if omitted.
+4. Commit and push. The **Import deck** dialog fetches `decks/index.json` and each deck file with `cache: "no-cache"`, so new decks show up on the next page reload without waiting for GitHub Pages' 10-minute cache.
+
 ## Notes
 
 - Bird search and photos come from [iNaturalist](https://www.inaturalist.org/). Photo attribution and license belong to the original creators.
@@ -52,3 +77,4 @@ Then open:
 - `index.html` – app markup (Build and Quiz views)
 - `styles.css` – mobile-first styling
 - `app.js` – deck management, search, iNaturalist/BirdFYI enrichment, local storage, and flashcard interactions
+- `decks/` – featured deck JSON files plus the `index.json` manifest shown in the Import deck dialog

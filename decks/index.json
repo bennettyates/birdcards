@@ -1,0 +1,22 @@
+{
+  "decks": [
+    {
+      "file": "backyard-birds.json",
+      "name": "Backyard Birds",
+      "description": "Familiar visitors to feeders, trees, and gardens across North America.",
+      "count": 8
+    },
+    {
+      "file": "woodpeckers.json",
+      "name": "Woodpeckers",
+      "description": "Six widespread woodpeckers — practice separating lookalikes like Downy and Hairy.",
+      "count": 6
+    },
+    {
+      "file": "owls.json",
+      "name": "North American Owls",
+      "description": "Nocturnal hunters from tiny screech-owls to powerful Great Horned Owls.",
+      "count": 6
+    }
+  ]
+}
