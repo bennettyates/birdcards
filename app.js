@@ -5,6 +5,8 @@
   const LEGACY_DECK_KEY = 'birdcards.deck.v1';
   const SEARCH_LIMIT = 8;
   const SEARCH_DEBOUNCE_MS = 350;
+  const SEARCH_TIMEOUT_MS = 15000;
+  const AVES_TAXON_ID = 3;
   const SWIPE_THRESHOLD_PX = 45;
   const SCORE_SWIPE_THRESHOLD_PX = 60;
   const PHOTO_URL_TIMEOUT_MS = 15000;
@@ -94,6 +96,9 @@
   let searchTimer = null;
   let searchController = null;
   let activeSearchRequestId = 0;
+  let lastSearchQuery = '';
+  let lastFailedSearchQuery = '';
+  let pendingSearchQuery = '';
   /** @type {Array<number>} */
   let quizOrderIds = [];
 
@@ -122,6 +127,10 @@
     } else {
       setStatus('Search for a bird to build your deck.', 'search');
     }
+
+    // Catch late form-value restoration by mobile browsers after initial load
+    window.setTimeout(syncSearchWithInput, 500);
+    window.setTimeout(syncSearchWithInput, 1500);
   }
 
   function activeDeck() {
@@ -159,29 +168,34 @@
   }
 
   function bindEvents() {
-    backButton.addEventListener('click', () => setView('build'));
-    goQuizButton.addEventListener('click', () => startQuizRun());
-    emptyBuildButton.addEventListener('click', () => setView('build'));
-    retryButton.addEventListener('click', () => startQuizRun());
-    scoreBackButton.addEventListener('click', () => setView('build'));
+    // Guard listeners so a missing element can never prevent search or decks from working
+    const on = (target, type, handler, options) => {
+      if (target) target.addEventListener(type, handler, options);
+    };
 
-    markMissedButton.addEventListener('click', () => recordResult('missed'));
+    on(backButton, 'click', () => setView('build'));
+    on(goQuizButton, 'click', () => startQuizRun());
+    on(emptyBuildButton, 'click', () => setView('build'));
+    on(retryButton, 'click', () => startQuizRun());
+    on(scoreBackButton, 'click', () => setView('build'));
 
-    deckTabs.addEventListener('click', (event) => {
+    on(markMissedButton, 'click', () => recordResult('missed'));
+
+    on(deckTabs, 'click', (event) => {
       const button = event.target.closest('button[data-deck-id]');
       if (!button) return;
       selectDeck(button.dataset.deckId);
     });
 
-    newDeckButton.addEventListener('click', createDeckFromInput);
-    deckNameInput.addEventListener('keydown', (event) => {
+    on(newDeckButton, 'click', createDeckFromInput);
+    on(deckNameInput, 'keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
         createDeckFromInput();
       }
     });
 
-    renameDeckButton.addEventListener('click', () => {
+    on(renameDeckButton, 'click', () => {
       const deck = activeDeck();
       const newName = deckNameInput.value.trim();
       if (!newName) {
@@ -196,7 +210,7 @@
       deckStatus.textContent = 'Renamed deck to "' + newName + '".';
     });
 
-    deleteDeckButton.addEventListener('click', () => {
+    on(deleteDeckButton, 'click', () => {
       if (state.decks.length <= 1) return;
       const deck = activeDeck();
       const ok = window.confirm('Delete deck "' + deck.name + '" and its ' + deck.birds.length + ' bird' + (deck.birds.length === 1 ? '' : 's') + ' from this device?');
@@ -214,19 +228,27 @@
       deckStatus.textContent = 'Deleted deck "' + deck.name + '".';
     });
 
-    searchInput.addEventListener('input', onSearchInput);
-    clearSearchButton.addEventListener('click', () => {
-      searchInput.value = '';
-      currentResults = [];
-      renderSearchResults();
-      setStatus('Search for a bird to build your deck.', 'search');
-      searchInput.focus();
+    on(searchInput, 'input', onSearchInput);
+    on(searchInput, 'search', onSearchInput);
+    on(searchInput, 'compositionend', onSearchInput);
+    on(searchInput, 'focus', syncSearchWithInput);
+    on(searchInput, 'click', syncSearchWithInput);
+    on(searchInput, 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        runSearchNow();
+      }
     });
+    on(clearSearchButton, 'click', clearSearch);
+    on(window, 'pageshow', syncSearchWithInput);
+    on(window, 'focus', syncSearchWithInput);
+    on(window, 'online', syncSearchWithInput);
+    on(document, 'visibilitychange', syncSearchWithInput);
 
-    searchResults.addEventListener('click', onSearchResultsClick);
-    deckList.addEventListener('click', onDeckListClick);
+    on(searchResults, 'click', onSearchResultsClick);
+    on(deckList, 'click', onDeckListClick);
 
-    flashcard.addEventListener('click', (event) => {
+    on(flashcard, 'click', (event) => {
       if (suppressClick) {
         suppressClick = false;
         event.preventDefault();
@@ -237,7 +259,7 @@
       toggleFlip();
     });
 
-    flashcard.addEventListener('keydown', (event) => {
+    on(flashcard, 'keydown', (event) => {
       if (event.target !== flashcard) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -246,42 +268,42 @@
     });
 
     // Pointer-based swipe (works for touch and mouse drag)
-    flashcard.addEventListener('pointerdown', onPointerDown);
-    flashcard.addEventListener('pointerup', onPointerEnd);
-    flashcard.addEventListener('pointercancel', onPointerCancel);
-    flashcard.addEventListener('pointerleave', (event) => {
+    on(flashcard, 'pointerdown', onPointerDown);
+    on(flashcard, 'pointerup', onPointerEnd);
+    on(flashcard, 'pointercancel', onPointerCancel);
+    on(flashcard, 'pointerleave', (event) => {
       if (event.pointerType === 'mouse' && pointerStart && event.pointerId === pointerStart.pointerId) {
         onPointerEnd(event);
       }
     });
 
     // Edit bird dialog
-    photoDialogClose.addEventListener('click', closeBirdDialog);
-    photoCancelButton.addEventListener('click', closeBirdDialog);
-    photoDialog.addEventListener('click', (event) => {
+    on(photoDialogClose, 'click', closeBirdDialog);
+    on(photoCancelButton, 'click', closeBirdDialog);
+    on(photoDialog, 'click', (event) => {
       if (event.target === photoDialog) closeBirdDialog();
     });
-    photoDialog.addEventListener('close', () => {
+    on(photoDialog, 'close', () => {
       // Ignore a queued close event if the dialog has already been reopened
       if (photoDialog.open) return;
       photoLoadToken += 1;
       photoTarget = null;
       pendingPhoto = null;
     });
-    photoUrlForm.addEventListener('submit', onPhotoUrlSubmit);
-    photoUrlInput.addEventListener('input', () => {
+    on(photoUrlForm, 'submit', onPhotoUrlSubmit);
+    on(photoUrlInput, 'input', () => {
       if (pendingPhoto && pendingPhoto.kind === 'url' && pendingPhoto.url !== photoUrlInput.value.trim()) {
         pendingPhoto = null;
         setPhotoDialogStatus('URL changed — tap Save changes to load and save it, or Preview to see it first.');
       }
     });
-    photoFileInput.addEventListener('change', onPhotoFileChange);
-    photoSaveButton.addEventListener('click', saveBirdEdits);
-    photoResetButton.addEventListener('click', stageOriginalPhoto);
+    on(photoFileInput, 'change', onPhotoFileChange);
+    on(photoSaveButton, 'click', saveBirdEdits);
+    on(photoResetButton, 'click', stageOriginalPhoto);
 
     // Keyboard navigation for convenience on desktop
-    document.addEventListener('keydown', (event) => {
-      if (photoDialog.open) return;
+    on(document, 'keydown', (event) => {
+      if (photoDialog && photoDialog.open) return;
       if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -416,46 +438,114 @@
   }
 
   function onSearchInput() {
+    cancelPendingSearch();
     const query = searchInput.value.trim();
-    window.clearTimeout(searchTimer);
+    if (applyShortQueryState(query)) return;
 
-    if (!query) {
-      if (searchController) searchController.abort();
-      currentResults = [];
-      renderSearchResults();
-      setStatus('Search for a bird to build your deck.', 'search');
-      return;
-    }
-
-    if (query.length < 2) {
-      setStatus('Type at least 2 letters to search.', 'search');
-      currentResults = [];
-      renderSearchResults();
-      return;
-    }
-
+    pendingSearchQuery = query;
     setStatus('Searching...', 'search');
     searchTimer = window.setTimeout(() => {
+      searchTimer = null;
+      if (searchInput.value.trim() !== query) return;
       runSearch(query);
     }, SEARCH_DEBOUNCE_MS);
   }
 
+  function applyShortQueryState(query) {
+    pendingSearchQuery = '';
+    lastFailedSearchQuery = '';
+    if (!query) {
+      currentResults = [];
+      lastSearchQuery = '';
+      renderSearchResults();
+      setStatus('Search for a bird to build your deck.', 'search');
+      return true;
+    }
+    if (query.length < 2) {
+      currentResults = [];
+      lastSearchQuery = '';
+      renderSearchResults();
+      setStatus('Type at least 2 letters to search.', 'search');
+      return true;
+    }
+    return false;
+  }
+
+  function cancelPendingSearch() {
+    window.clearTimeout(searchTimer);
+    searchTimer = null;
+    if (searchController) {
+      searchController.abort();
+      searchController = null;
+    }
+    pendingSearchQuery = '';
+    activeSearchRequestId += 1;
+  }
+
+  function clearSearch() {
+    cancelPendingSearch();
+    searchInput.value = '';
+    applyShortQueryState('');
+    searchInput.focus({ preventScroll: true });
+  }
+
+  function runSearchNow() {
+    cancelPendingSearch();
+    const query = searchInput.value.trim();
+    if (applyShortQueryState(query)) return;
+    if (document.activeElement === searchInput) searchInput.blur();
+    runSearch(query);
+  }
+
+  // Chrome on iOS restores or edits input values without firing "input", and can drop
+  // in-flight requests when backgrounded; reconcile results with the box on resume.
+  function syncSearchWithInput() {
+    if (activeView !== 'build' || document.visibilityState === 'hidden') return;
+    const query = searchInput.value.trim();
+
+    if (searchTimer || searchController) {
+      if (query !== pendingSearchQuery) onSearchInput();
+      return;
+    }
+
+    if (query.length < 2) {
+      if (lastSearchQuery || currentResults.length > 0 || query !== searchInput.value) {
+        cancelPendingSearch();
+        applyShortQueryState(query);
+      }
+      return;
+    }
+
+    if (query !== lastSearchQuery || query === lastFailedSearchQuery) {
+      runSearch(query);
+    }
+  }
+
   async function runSearch(query) {
-    const requestId = ++activeSearchRequestId;
-    if (searchController) searchController.abort();
-    searchController = new AbortController();
+    cancelPendingSearch();
+    const requestId = activeSearchRequestId;
+    const controller = new AbortController();
+    searchController = controller;
+    pendingSearchQuery = query;
+
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, SEARCH_TIMEOUT_MS);
 
     setStatus('Searching iNaturalist for birds...', 'search');
 
     const url = new URL('https://api.inaturalist.org/v1/taxa/autocomplete');
     url.searchParams.set('q', query);
-    url.searchParams.set('iconic_taxa', 'Aves');
+    // /taxa/autocomplete ignores iconic_taxa; taxon_id is its ancestor filter (3 = Aves)
+    url.searchParams.set('taxon_id', String(AVES_TAXON_ID));
     url.searchParams.set('per_page', String(SEARCH_LIMIT));
     url.searchParams.set('is_active', 'true');
 
     try {
       const response = await fetch(url.toString(), {
-        signal: searchController.signal,
+        signal: controller.signal,
         headers: { 'Accept': 'application/json' }
       });
 
@@ -467,7 +557,13 @@
       if (requestId !== activeSearchRequestId) return;
 
       const results = Array.isArray(data.results) ? data.results : [];
-      currentResults = results.map(normalizeTaxon).filter(Boolean);
+      currentResults = results
+        .filter((taxon) => taxon && (!taxon.iconic_taxon_name || taxon.iconic_taxon_name === 'Aves'))
+        .map(normalizeTaxon)
+        .filter(Boolean)
+        .slice(0, SEARCH_LIMIT);
+      lastSearchQuery = query;
+      lastFailedSearchQuery = '';
 
       renderSearchResults();
 
@@ -477,12 +573,26 @@
         setStatus('Showing ' + currentResults.length + ' result' + (currentResults.length === 1 ? '' : 's') + '.', 'search');
       }
     } catch (error) {
-      if (error && error.name === 'AbortError') return;
+      // Aborted fetches in Chrome can reject with TypeError while reading the body
+      if (requestId !== activeSearchRequestId || (controller.signal.aborted && !timedOut)) return;
       console.error('Search error:', error);
-      if (requestId !== activeSearchRequestId) return;
       currentResults = [];
+      lastSearchQuery = '';
+      lastFailedSearchQuery = query;
       renderSearchResults();
-      setStatus('Could not load results. Check your connection and try again.', 'search', true);
+      setStatus(
+        timedOut
+          ? 'Search timed out. Check your connection and try again.'
+          : 'Could not load results. Check your connection and try again.',
+        'search',
+        true
+      );
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (searchController === controller) {
+        searchController = null;
+        pendingSearchQuery = '';
+      }
     }
   }
 
@@ -812,22 +922,22 @@
     const hasCards = birds.length > 0;
     const bird = hasCards ? birds[currentIndex] : null;
 
-    if (showScore && hasCards) {
+    if (showScore && hasCards && scorePage) {
       quizEmpty.hidden = true;
       quizStage.hidden = true;
-      answerPills.hidden = true;
+      if (answerPills) answerPills.hidden = true;
       progress.hidden = true;
       scorePage.hidden = false;
       renderScore();
       return;
     }
 
-    scorePage.hidden = true;
+    if (scorePage) scorePage.hidden = true;
     progress.hidden = false;
     quizEmpty.hidden = hasCards;
     quizStage.hidden = !hasCards;
     // Only show the Miss pill on the answer side
-    answerPills.hidden = !(hasCards && isFlipped);
+    if (answerPills) answerPills.hidden = !(hasCards && isFlipped);
 
     flashcard.classList.toggle('flipped', isFlipped);
     flashcard.setAttribute('aria-pressed', String(isFlipped));
@@ -1105,6 +1215,7 @@
 
   // Bird editor (Build mode only): names, measurements, ID marks, and custom photo
   function openBirdDialog(birdId) {
+    if (!photoDialog || !editBirdNameInput || !editBirdIdMarksInput || !photoUrlInput || !photoSaveButton) return;
     const deck = activeDeck();
     const bird = deck.birds.find((item) => item.id === birdId);
     if (!bird) return;

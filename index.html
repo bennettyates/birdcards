@@ -59,10 +59,10 @@
 
             <label class="search-label" for="search-input">Search by bird name</label>
             <div class="search-row">
-              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." autocomplete="off" spellcheck="false">
+              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
               <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search">Clear</button>
             </div>
-            <p class="hint">Search uses free iNaturalist bird data (prefers birds). Add birds to the selected deck.</p>
+            <p class="hint">Search uses free iNaturalist data filtered to birds. Add birds to the selected deck.</p>
 
             <div id="search-status" class="status" role="status" aria-live="polite"></div>
             <ul id="search-results" class="results" aria-label="Search results"></ul>
@@ -264,6 +264,33 @@
     </div>
   </dialog>
 
-  <script src="./app.js" defer></script>
+  <script>
+    // Always load app.js fresh from the server on page load (bypasses cached copies),
+    // so a cached index.html never runs a mismatched cached app.js — with no version
+    // strings to maintain on deploys.
+    (function () {
+      function runInline(code) {
+        var script = document.createElement('script');
+        script.textContent = code + '\n//# sourceURL=./app.js\n';
+        document.body.appendChild(script);
+      }
+      function fallbackScript() {
+        var s = document.createElement('script');
+        s.src = './app.js';
+        document.body.appendChild(s);
+      }
+      if (window.fetch && location.protocol.indexOf('http') === 0) {
+        fetch('./app.js', { cache: 'no-cache', credentials: 'same-origin' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(runInline)
+          .catch(fallbackScript);
+      } else {
+        fallbackScript();
+      }
+    })();
+  </script>
 </body>
 </html>

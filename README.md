@@ -5,7 +5,7 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 ## Features
 
 - **Multiple decks**: create, rename, select, and delete named decks
-- **Build view**: search iNaturalist (prefers birds), add birds to the selected deck, and browse them listed alphabetically by name. Click a bird to edit its details; use the X icon to remove it
+- **Build view**: search iNaturalist (filtered to birds), add birds to the selected deck, and browse them listed alphabetically by name. Click a bird to edit its details; use the X icon to remove it
 - **Edit bird**: in Build mode, click a bird to open an editor for its common name, scientific name, length/wingspan/weight measurements, ID marks, and photo (change via a web image URL with optional preview or an uploaded file, with optional photo credit, or restore the original iNaturalist photo). Changes save together when you press **Save changes**
 - **Start quiz**: press the **Start quiz** button in the Build view to begin a quiz
 - **Quiz view**: full-screen photo card with tap-to-flip, swipe to mark correct and advance, a stacked-cards overlay to return to deck building, and a card counter (e.g. `3/4`) in the top right. Each quiz run shuffles the whole deck and shows every bird once. Card data is not editable during a quiz
@@ -38,7 +38,7 @@ Then open:
 3. Under **Build and deployment**:
    - **Source**: Deploy from a branch
    - **Branch**: `main` (or your default branch) and `/ (root)`
-4. Save. GitHub will publish the site at your Pages URL.
+4. Save. GitHub will publish the site at your Pages URL. No manual cache-busting or version strings are needed — `index.html` fetches `app.js` fresh from the server on each load, and `app.js` safely handles older cached markup.
 
 ## Notes
 
