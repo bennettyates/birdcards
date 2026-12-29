@@ -5,15 +5,16 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 ## Features
 
 - **Multiple decks**: create, rename, select, and delete named decks
-- **Build view**: search iNaturalist (prefers birds), add birds to the selected deck, and reorder birds with the up/down arrows (quiz order follows this order)
-- **Quiz view**: full-screen photo card with tap-to-flip, swipe to mark correct and advance, a stacked-cards overlay to return to deck building, and a card counter (e.g. `3/4`) in the top right
-- **Self-reported scoring**: any swipe counts as correct; on the answer side, tap `Miss` to record a miss; results are saved locally
-- **Score page**: after the last bird, a full-screen score summary with your percentage, a fun birder rank, confetti, missed birds to revisit, and a Play again button
+- **Build view**: search iNaturalist (prefers birds), add birds to the selected deck, and browse them listed alphabetically by name. Click a bird to edit its details; use the X icon to remove it
+- **Edit bird**: in Build mode, click a bird to open an editor for its common name, scientific name, length/wingspan/weight measurements, ID marks, and photo (change via a web image URL with optional preview or an uploaded file, with optional photo credit, or restore the original iNaturalist photo). Changes save together when you press **Save changes**
+- **Start quiz**: press the **Start quiz** button in the Build view to begin a quiz
+- **Quiz view**: full-screen photo card with tap-to-flip, swipe to mark correct and advance, a stacked-cards overlay to return to deck building, and a card counter (e.g. `3/4`) in the top right. Each quiz run shuffles the whole deck and shows every bird once. Card data is not editable during a quiz
+- **Self-reported scoring**: any swipe (or Right arrow) counts as correct; on the answer side, tap `Miss` (or press Down arrow) to record a miss; Left arrow reviews the previous card without leaving the quiz
+- **Score page**: after the last bird in the run, a full-screen score summary with your percentage, a fun birder rank, confetti, missed birds, a Play again button that reshuffles the full deck, and Back to decks to return to the Build view
 - When you add a bird, the app fetches and saves:
   - iNaturalist photo URL, attribution, license, and source link
   - Length, wingspan, and weight from BirdFYI (when available)
-- **Custom photos**: replace any bird's photo with an image URL from the web or your own photo from your device, with an option to restore the original iNaturalist photo. Use the photo icon button in the deck list or `Change photo` on a flashcard
-- Write your own **ID marks** for each bird on the card back
+- **ID marks**: write your own field-mark notes in the Build-mode bird editor; they are displayed read-only on the card back during a quiz
 - Everything is stored locally on your device (`localStorage`) until you remove a bird or delete its deck
 
 ## Run locally

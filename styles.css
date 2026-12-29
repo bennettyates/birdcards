@@ -81,11 +81,6 @@ a {
 }
 
 .topbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
   padding: 14px 4px 16px;
   margin-bottom: 14px;
 }
@@ -108,33 +103,6 @@ a {
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: #173f37;
-}
-
-.tabs {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: 14px;
-  border: 1px solid #d5e4dc;
-  background: #eaf2ee;
-  gap: 4px;
-}
-
-.tab {
-  border: 0;
-  border-radius: 10px;
-  padding: 10px 16px;
-  background: transparent;
-  font-weight: 700;
-  color: #45635b;
-  cursor: pointer;
-  min-height: 44px;
-  transition: background-color var(--transition), color var(--transition);
-}
-
-.tab.active {
-  background: var(--brand);
-  color: #fbfffd;
-  box-shadow: 0 2px 8px rgba(24, 79, 68, 0.18);
 }
 
 .view {
@@ -336,15 +304,12 @@ a {
 .ghost-button:focus-visible,
 .control-button:focus-visible,
 .add-button:focus-visible,
-.tab:focus-visible,
 .deck-tab:focus-visible,
 .deck-name-input:focus-visible,
 .search-input:focus-visible,
-.id-marks:focus-visible,
 .overlay-back:focus-visible,
 .photo-attribution:focus-visible,
 .answer-pill:focus-visible,
-.score-missed-chip:focus-visible,
 .flashcard:focus-visible {
   outline: 3px solid rgba(31, 106, 90, 0.22);
   outline-offset: 2px;
@@ -471,11 +436,39 @@ a {
 
 .deck-item {
   display: grid;
-  grid-template-columns: 56px 1fr auto auto;
-  gap: 10px;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 8px;
   align-items: center;
-  padding: 8px 0;
+  padding: 8px 4px;
+  margin: 0 -4px;
+  border-radius: 8px;
   border-bottom: 1px solid #ebefed;
+  cursor: pointer;
+}
+
+.deck-bird-edit {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.deck-bird-edit:hover .deck-name {
+  color: var(--brand-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.deck-bird-edit:focus-visible {
+  outline: 2px solid rgba(31, 106, 90, 0.45);
+  outline-offset: 2px;
 }
 
 .deck-item:last-child {
@@ -503,54 +496,42 @@ a {
   font-style: italic;
 }
 
-.reorder-controls,
 .deck-item-actions {
-  display: grid;
-  gap: 4px;
+  align-self: start;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
-.move-chip.remove-icon {
-  background: #fff7f5;
-  border-color: #f0ddd8;
-  color: #8a3a2c;
-}
-
-.move-chip.remove-icon:hover:not(:disabled) {
-  background: #fdece8;
-  border-color: #e4b5aa;
-}
-
-.move-chip {
-  width: 34px;
-  height: 28px;
+.icon-chip {
+  width: 24px;
+  height: 24px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #cddbd4;
-  border-radius: 8px;
-  background: #f3f8f5;
-  color: #2f5b50;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--brand-dark);
   cursor: pointer;
-  transition: transform var(--transition), background-color var(--transition), border-color var(--transition), opacity var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--transition), transform var(--transition);
 }
 
-.move-chip:hover:not(:disabled) {
-  background: #e6f1ec;
-  border-color: #9ec2b5;
+.icon-chip:hover {
+  color: #143f35;
 }
 
-.move-chip:active:not(:disabled) {
-  transform: translateY(1px);
+.icon-chip:active {
+  transform: scale(0.9);
 }
 
-.move-chip:disabled {
-  opacity: 0.32;
-  cursor: default;
-}
-
-.move-chip:focus-visible {
-  outline: 3px solid rgba(31, 106, 90, 0.22);
+.icon-chip:focus-visible {
+  outline: 2px solid rgba(31, 106, 90, 0.45);
   outline-offset: 2px;
 }
 
@@ -627,37 +608,6 @@ a {
 }
 
 .flashcard.flipped .photo-attribution {
-  display: none;
-}
-
-.change-photo-button {
-  position: absolute;
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  z-index: 2;
-  padding: 5px 10px;
-  min-height: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 6px;
-  background: rgba(15, 26, 23, 0.6);
-  color: rgba(255, 253, 249, 0.92);
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-.change-photo-button:hover {
-  background: rgba(15, 26, 23, 0.8);
-}
-
-.change-photo-button:focus-visible {
-  outline: 3px solid rgba(169, 230, 201, 0.8);
-  outline-offset: 2px;
-}
-
-.flashcard.flipped .change-photo-button {
   display: none;
 }
 
@@ -831,7 +781,6 @@ a {
   color: #f7fbf9;
   font-size: 0.86rem;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .score-actions {
@@ -943,19 +892,21 @@ body.quiz-active .measure-box {
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-body.quiz-active .id-marks {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.2);
+body.quiz-active .id-marks-display {
+  margin: 8px 0 0;
   color: #f7fbf9;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-body.quiz-active .id-marks::placeholder {
+body.quiz-active .id-marks-display.empty {
   color: #8aa69e;
-}
-
-body.quiz-active .id-marks:focus {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #6ea999;
+  font-style: italic;
+  font-size: 0.95rem;
 }
 
 body.quiz-active .quiz-empty {
@@ -1133,11 +1084,10 @@ body.quiz-active .quiz-empty {
   color: #183a33;
 }
 
-.id-marks {
+.id-marks-input {
   display: block;
   width: 100%;
-  margin-top: 8px;
-  padding: 10px 12px;
+  padding: 11px 12px;
   border: 1px solid #bfd2c9;
   border-radius: 10px;
   background: #fbfefd;
@@ -1145,23 +1095,20 @@ body.quiz-active .quiz-empty {
   font-size: 0.95rem;
   line-height: 1.4;
   resize: vertical;
-  min-height: 72px;
+  min-height: 76px;
   outline: none;
-  user-select: text;
-  -webkit-user-select: text;
-  touch-action: auto;
   transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
-.id-marks:focus {
+.id-marks-input:focus {
   border-color: #6ea999;
   box-shadow: 0 0 0 4px rgba(31, 106, 90, 0.1);
   background: #fff;
 }
 
-.id-marks:disabled {
-  opacity: 0.65;
-  cursor: default;
+.id-marks-input:focus-visible {
+  outline: 3px solid rgba(31, 106, 90, 0.22);
+  outline-offset: 2px;
 }
 
 .control-button {
@@ -1258,15 +1205,20 @@ body.quiz-active .quiz-empty {
   outline-offset: 2px;
 }
 
-.photo-dialog-bird {
-  margin: 6px 0 12px;
-  color: var(--muted);
-  font-size: 0.95rem;
-  font-weight: 600;
+.edit-section-heading {
+  margin: 14px 0 10px;
+  padding-top: 12px;
+  border-top: 1px solid #e1ebe6;
+  color: #5c766d;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .photo-preview-wrap {
-  height: clamp(140px, 22vh, 200px);
+  position: relative;
+  height: clamp(180px, 28vh, 280px);
   margin-bottom: 12px;
   border: 1px solid #d7e3dc;
   border-radius: 12px;
@@ -1277,6 +1229,8 @@ body.quiz-active .quiz-empty {
 }
 
 .photo-preview {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -1289,6 +1243,28 @@ body.quiz-active .quiz-empty {
 
 .photo-field {
   margin-bottom: 10px;
+}
+
+.measure-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-edit-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.measure-edit-input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 8px;
+  font-size: 0.92rem;
 }
 
 .photo-url-row {
@@ -1419,15 +1395,6 @@ body.quiz-active .quiz-empty {
   .result-item .thumb-fallback { grid-area: thumb; width: 56px; height: 56px; }
   .result-item > div:nth-child(2) { grid-area: text; min-width: 0; }
   .result-item .add-button { grid-area: action; width: 100%; }
-
-  .tabs {
-    width: 100%;
-  }
-
-  .tab {
-    flex: 1;
-    padding: 10px 8px;
-  }
 
   .deck-form > .control-button {
     flex: 1 1 auto;

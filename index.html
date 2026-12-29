@@ -21,10 +21,6 @@
         <p class="eyebrow">Personal bird decks</p>
         <h1>Bird Cards</h1>
       </div>
-      <nav class="tabs" aria-label="App views">
-        <button id="tab-build" class="tab active" type="button" aria-current="page">Build decks</button>
-        <button id="tab-quiz" class="tab" type="button">Quiz</button>
-      </nav>
     </header>
 
     <main>
@@ -80,7 +76,7 @@
               </div>
               <span id="deck-count" class="count-pill">0 birds</span>
             </div>
-            <p class="hint">Saved on this device. Tap a bird to quiz it, or use the icons to reorder, change its photo, or remove it.</p>
+            <p class="hint">Saved on this device and listed alphabetically. Click a bird to edit its details or photo, or use the X to remove it.</p>
             <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
             <button id="go-quiz-button" class="control-button primary full-width" type="button">Start quiz</button>
           </section>
@@ -114,7 +110,6 @@
                       <span>No photo available</span>
                     </div>
                     <a id="card-attribution" class="photo-attribution" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
-                    <button id="change-photo-button" class="change-photo-button" type="button" aria-label="Change photo for this bird">Change photo</button>
                   </div>
                 </div>
 
@@ -145,8 +140,8 @@
                     </div>
 
                     <div class="detail-block">
-                      <label class="detail-label" for="id-marks">My ID marks</label>
-                      <textarea id="id-marks" class="id-marks" rows="3" placeholder="e.g. blue crest, black necklace, white belly" disabled></textarea>
+                      <p class="detail-label">My ID marks</p>
+                      <p id="id-marks" class="id-marks-display">—</p>
                     </div>
                   </div>
                 </div>
@@ -189,17 +184,51 @@
     </footer>
   </div>
 
-  <!-- Custom photo dialog -->
+  <!-- Edit bird dialog (Build mode) -->
   <dialog id="photo-dialog" class="photo-dialog" aria-labelledby="photo-dialog-title" tabindex="-1">
     <div class="photo-dialog-inner">
       <div class="photo-dialog-header">
         <div>
-          <p class="section-label">Custom photo</p>
-          <h2 id="photo-dialog-title">Change photo</h2>
+          <p class="section-label">Bird details</p>
+          <h2 id="photo-dialog-title">Edit bird</h2>
         </div>
-        <button id="photo-dialog-close" class="photo-dialog-close" type="button" aria-label="Close photo editor">&times;</button>
+        <button id="photo-dialog-close" class="photo-dialog-close" type="button" aria-label="Close bird editor">&times;</button>
       </div>
-      <p id="photo-dialog-bird" class="photo-dialog-bird"></p>
+
+      <div class="photo-field">
+        <label class="search-label" for="edit-bird-name">Bird name</label>
+        <input id="edit-bird-name" class="search-input photo-url-input" type="text" maxlength="80" autocomplete="off">
+      </div>
+
+      <div class="photo-field">
+        <label class="search-label" for="edit-bird-scientific">Scientific name</label>
+        <input id="edit-bird-scientific" class="search-input photo-url-input" type="text" maxlength="120" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="photo-field">
+        <span class="search-label">Measurements</span>
+        <div class="measure-edit-grid">
+          <div>
+            <label class="measure-edit-label" for="edit-bird-length">Length (cm)</label>
+            <input id="edit-bird-length" class="search-input photo-url-input measure-edit-input" type="number" inputmode="decimal" min="0" step="any" placeholder="—">
+          </div>
+          <div>
+            <label class="measure-edit-label" for="edit-bird-wingspan">Wingspan (cm)</label>
+            <input id="edit-bird-wingspan" class="search-input photo-url-input measure-edit-input" type="number" inputmode="decimal" min="0" step="any" placeholder="—">
+          </div>
+          <div>
+            <label class="measure-edit-label" for="edit-bird-weight">Weight (g)</label>
+            <input id="edit-bird-weight" class="search-input photo-url-input measure-edit-input" type="number" inputmode="decimal" min="0" step="any" placeholder="—">
+          </div>
+        </div>
+      </div>
+
+      <div class="photo-field">
+        <label class="search-label" for="edit-bird-id-marks">My ID marks</label>
+        <textarea id="edit-bird-id-marks" class="id-marks-input" rows="3" placeholder="e.g. blue crest, black necklace, white belly"></textarea>
+      </div>
+
+      <p class="edit-section-heading">Photo</p>
 
       <div class="photo-preview-wrap">
         <img id="photo-preview" class="photo-preview" alt="Preview of bird photo" hidden>
@@ -228,7 +257,7 @@
       <p id="photo-dialog-status" class="status" role="status" aria-live="polite"></p>
 
       <div class="photo-dialog-actions">
-        <button id="photo-save-button" class="control-button primary" type="button" disabled>Save photo</button>
+        <button id="photo-save-button" class="control-button primary" type="button">Save changes</button>
         <button id="photo-reset-button" class="control-button" type="button" hidden>Use original photo</button>
         <button id="photo-cancel-button" class="control-button" type="button">Cancel</button>
       </div>

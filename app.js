@@ -11,8 +11,6 @@
   const CUSTOM_PHOTO_MAX_CHARS = 900000;
 
   // View elements
-  const tabBuild = document.getElementById('tab-build');
-  const tabQuiz = document.getElementById('tab-quiz');
   const viewBuild = document.getElementById('view-build');
   const viewQuiz = document.getElementById('view-quiz');
 
@@ -63,12 +61,16 @@
   const idMarks = document.getElementById('id-marks');
   const cardAttribution = document.getElementById('card-attribution');
   const progress = document.getElementById('progress');
-  const changePhotoButton = document.getElementById('change-photo-button');
 
-  // Custom photo dialog elements
+  // Edit bird dialog elements (Build mode only)
   const photoDialog = document.getElementById('photo-dialog');
   const photoDialogClose = document.getElementById('photo-dialog-close');
-  const photoDialogBird = document.getElementById('photo-dialog-bird');
+  const editBirdNameInput = document.getElementById('edit-bird-name');
+  const editBirdScientificInput = document.getElementById('edit-bird-scientific');
+  const editBirdLengthInput = document.getElementById('edit-bird-length');
+  const editBirdWingspanInput = document.getElementById('edit-bird-wingspan');
+  const editBirdWeightInput = document.getElementById('edit-bird-weight');
+  const editBirdIdMarksInput = document.getElementById('edit-bird-id-marks');
   const photoPreview = document.getElementById('photo-preview');
   const photoPreviewEmpty = document.getElementById('photo-preview-empty');
   const photoUrlForm = document.getElementById('photo-url-form');
@@ -92,6 +94,8 @@
   let searchTimer = null;
   let searchController = null;
   let activeSearchRequestId = 0;
+  /** @type {Array<number>} */
+  let quizOrderIds = [];
 
   // Swipe tracking
   let pointerStart = null;
@@ -101,12 +105,14 @@
   let photoTarget = null;
   let pendingPhoto = null;
   let photoLoadToken = 0;
+  let savingBirdEdits = false;
 
   init();
 
   function init() {
+    buildQuizOrder();
     clampIndex();
-    showScore = Boolean(activeDeck().scoreVisible);
+    showScore = false;
     bindEvents();
     renderAll();
 
@@ -122,29 +128,44 @@
     return state.decks.find((deck) => deck.id === state.activeDeckId) || state.decks[0];
   }
 
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function buildQuizOrder(deck = activeDeck(), firstBirdId = null) {
+    const ids = shuffle(deck.birds.map((bird) => bird.id));
+    if (firstBirdId !== null && firstBirdId !== undefined) {
+      const firstIndex = ids.indexOf(Number(firstBirdId));
+      if (firstIndex > 0) {
+        const [first] = ids.splice(firstIndex, 1);
+        ids.unshift(first);
+      }
+    }
+    quizOrderIds = ids;
+  }
+
+  function getQuizBirds(deck = activeDeck()) {
+    const byId = new Map(deck.birds.map((bird) => [bird.id, bird]));
+    return quizOrderIds.map((id) => byId.get(id)).filter(Boolean);
+  }
+
+  function currentQuizBird() {
+    const birds = getQuizBirds();
+    return birds[currentIndex] || null;
+  }
+
   function bindEvents() {
-    tabBuild.addEventListener('click', () => setView('build'));
-    tabQuiz.addEventListener('click', () => setView('quiz'));
     backButton.addEventListener('click', () => setView('build'));
-    goQuizButton.addEventListener('click', startQuizRun);
+    goQuizButton.addEventListener('click', () => startQuizRun());
     emptyBuildButton.addEventListener('click', () => setView('build'));
-    retryButton.addEventListener('click', startQuizRun);
+    retryButton.addEventListener('click', () => startQuizRun());
     scoreBackButton.addEventListener('click', () => setView('build'));
 
     markMissedButton.addEventListener('click', () => recordResult('missed'));
-    scoreMissedList.addEventListener('click', (event) => {
-      const chip = event.target.closest('button[data-bird-id]');
-      if (!chip) return;
-      const index = activeDeck().birds.findIndex((bird) => bird.id === Number(chip.dataset.birdId));
-      if (index < 0) return;
-      currentIndex = index;
-      isFlipped = false;
-      showScore = false;
-      activeDeck().scoreVisible = false;
-      saveState();
-      renderCard();
-      maybeLoadMeasurementsForCurrentCard();
-    });
 
     deckTabs.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-deck-id]');
@@ -186,7 +207,8 @@
       state.activeDeckId = state.decks[Math.min(index, state.decks.length - 1)].id;
       currentIndex = 0;
       isFlipped = false;
-      showScore = Boolean(activeDeck().scoreVisible);
+      quizOrderIds = [];
+      showScore = false;
       saveState();
       renderAll();
       deckStatus.textContent = 'Deleted deck "' + deck.name + '".';
@@ -203,13 +225,6 @@
 
     searchResults.addEventListener('click', onSearchResultsClick);
     deckList.addEventListener('click', onDeckListClick);
-
-    idMarks.addEventListener('input', () => {
-      const bird = activeDeck().birds[currentIndex];
-      if (!bird) return;
-      bird.idMarks = idMarks.value;
-      saveState();
-    });
 
     flashcard.addEventListener('click', (event) => {
       if (suppressClick) {
@@ -240,16 +255,11 @@
       }
     });
 
-    // Custom photo dialog
-    changePhotoButton.addEventListener('click', () => {
-      if (showScore) return;
-      const bird = activeDeck().birds[currentIndex];
-      if (bird) openPhotoDialog(bird.id);
-    });
-    photoDialogClose.addEventListener('click', closePhotoDialog);
-    photoCancelButton.addEventListener('click', closePhotoDialog);
+    // Edit bird dialog
+    photoDialogClose.addEventListener('click', closeBirdDialog);
+    photoCancelButton.addEventListener('click', closeBirdDialog);
     photoDialog.addEventListener('click', (event) => {
-      if (event.target === photoDialog) closePhotoDialog();
+      if (event.target === photoDialog) closeBirdDialog();
     });
     photoDialog.addEventListener('close', () => {
       // Ignore a queued close event if the dialog has already been reopened
@@ -259,9 +269,15 @@
       pendingPhoto = null;
     });
     photoUrlForm.addEventListener('submit', onPhotoUrlSubmit);
+    photoUrlInput.addEventListener('input', () => {
+      if (pendingPhoto && pendingPhoto.kind === 'url' && pendingPhoto.url !== photoUrlInput.value.trim()) {
+        pendingPhoto = null;
+        setPhotoDialogStatus('URL changed — tap Save changes to load and save it, or Preview to see it first.');
+      }
+    });
     photoFileInput.addEventListener('change', onPhotoFileChange);
-    photoSaveButton.addEventListener('click', applyPendingPhoto);
-    photoResetButton.addEventListener('click', resetBirdPhoto);
+    photoSaveButton.addEventListener('click', saveBirdEdits);
+    photoResetButton.addEventListener('click', stageOriginalPhoto);
 
     // Keyboard navigation for convenience on desktop
     document.addEventListener('keydown', (event) => {
@@ -272,7 +288,7 @@
         showPrevious();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        showNext();
+        recordResult('correct');
       } else if (isFlipped && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault();
         recordResult(event.key === 'ArrowUp' ? 'correct' : 'missed');
@@ -294,25 +310,18 @@
     viewBuild.hidden = !isBuild;
     viewQuiz.hidden = isBuild;
     document.body.classList.toggle('quiz-active', !isBuild);
-    tabBuild.classList.toggle('active', isBuild);
-    tabQuiz.classList.toggle('active', !isBuild);
-    if (isBuild) {
-      tabBuild.setAttribute('aria-current', 'page');
-      tabQuiz.removeAttribute('aria-current');
-    } else {
-      tabQuiz.setAttribute('aria-current', 'page');
-      tabBuild.removeAttribute('aria-current');
-      showScore = Boolean(activeDeck().scoreVisible) && activeDeck().birds.length > 0;
+    if (!isBuild) {
       renderCard();
       if (!showScore) maybeLoadMeasurementsForCurrentCard();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function startQuizRun() {
+  function startQuizRun(firstBirdId = null) {
     const deck = activeDeck();
     deck.results = {};
     deck.scoreVisible = false;
+    buildQuizOrder(deck, firstBirdId);
     currentIndex = 0;
     isFlipped = false;
     showScore = false;
@@ -326,7 +335,8 @@
     state.activeDeckId = deckId;
     currentIndex = 0;
     isFlipped = false;
-    showScore = Boolean(activeDeck().scoreVisible);
+    showScore = false;
+    buildQuizOrder(activeDeck());
     saveState();
     renderAll();
     deckStatus.textContent = 'Selected "' + activeDeck().name + '".';
@@ -346,6 +356,7 @@
     currentIndex = 0;
     isFlipped = false;
     showScore = false;
+    quizOrderIds = [];
     deckNameInput.value = '';
     saveState();
     renderAll();
@@ -368,12 +379,12 @@
   }
 
   function clampIndex() {
-    const count = activeDeck().birds.length;
-    if (count === 0) {
+    const birds = getQuizBirds();
+    if (birds.length === 0) {
       currentIndex = 0;
       showScore = false;
-    } else if (currentIndex >= count || currentIndex < 0) {
-      currentIndex = Math.min(Math.max(currentIndex, 0), count - 1);
+    } else if (currentIndex >= birds.length || currentIndex < 0) {
+      currentIndex = Math.min(Math.max(currentIndex, 0), birds.length - 1);
     }
   }
 
@@ -599,6 +610,7 @@
     };
 
     deck.birds.push(deckBird);
+    if (!quizOrderIds.includes(deckBird.id)) quizOrderIds.push(deckBird.id);
     deck.scoreVisible = false;
     showScore = false;
     saveState();
@@ -619,7 +631,8 @@
       storedBird.measurements = measurements;
       storedBird.measurementsLoaded = true;
       saveState();
-      if (state.activeDeckId === deckId && deck.birds[currentIndex] && deck.birds[currentIndex].id === bird.id) {
+      const currentBird = currentQuizBird();
+      if (state.activeDeckId === deckId && currentBird && currentBird.id === bird.id) {
         renderCard();
       }
     }
@@ -684,59 +697,16 @@
   }
 
   function onDeckListClick(event) {
-    const photoButton = event.target.closest('button[data-action="photo"]');
-    if (photoButton) {
-      openPhotoDialog(Number(photoButton.dataset.taxonId));
-      return;
-    }
-
     const removeButton = event.target.closest('button[data-action="remove"]');
     if (removeButton) {
-      const id = Number(removeButton.dataset.taxonId);
-      removeBirdFromDeck(id);
+      removeBirdFromDeck(Number(removeButton.dataset.taxonId));
       return;
     }
 
-    const moveButton = event.target.closest('button[data-action="move"]');
-    if (moveButton) {
-      const id = Number(moveButton.dataset.taxonId);
-      moveBirdInDeck(id, moveButton.dataset.direction === 'up' ? -1 : 1);
-      return;
+    const item = event.target.closest('.deck-item[data-taxon-id]');
+    if (item) {
+      openBirdDialog(Number(item.dataset.taxonId));
     }
-
-    const selectButton = event.target.closest('button[data-action="select"]');
-    if (selectButton) {
-      const id = Number(selectButton.dataset.taxonId);
-      const index = activeDeck().birds.findIndex((item) => item.id === id);
-      if (index >= 0) {
-        currentIndex = index;
-        isFlipped = false;
-        showScore = false;
-        activeDeck().scoreVisible = false;
-        saveState();
-        renderCard();
-        setView('quiz');
-      }
-    }
-  }
-
-  function moveBirdInDeck(id, direction) {
-    const deck = activeDeck();
-    const index = deck.birds.findIndex((item) => item.id === id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= deck.birds.length) return;
-
-    const activeBirdId = deck.birds[currentIndex] ? deck.birds[currentIndex].id : null;
-    const [bird] = deck.birds.splice(index, 1);
-    deck.birds.splice(target, 0, bird);
-    if (activeBirdId !== null) {
-      currentIndex = deck.birds.findIndex((item) => item.id === activeBirdId);
-    }
-
-    saveState();
-    renderDeckList();
-    renderCard();
-    setStatus('Moved "' + bird.commonName + '" ' + (direction < 0 ? 'up' : 'down') + ' in "' + deck.name + '".', 'deck');
   }
 
   function removeBirdFromDeck(id) {
@@ -744,16 +714,18 @@
     const index = deck.birds.findIndex((item) => item.id === id);
     if (index < 0) return;
 
+    const currentBird = currentQuizBird();
+    const activeBirdId = currentBird ? currentBird.id : null;
     const [removed] = deck.birds.splice(index, 1);
+    quizOrderIds = quizOrderIds.filter((birdId) => birdId !== removed.id);
     if (deck.results) delete deck.results[String(removed.id)];
     deck.scoreVisible = false;
     showScore = false;
     if (deck.birds.length === 0) {
       currentIndex = 0;
-    } else if (index < currentIndex) {
-      currentIndex -= 1;
-    } else if (index === currentIndex) {
-      currentIndex = Math.min(currentIndex, deck.birds.length - 1);
+    } else if (activeBirdId !== null) {
+      const nextIndex = getQuizBirds().findIndex((item) => item.id === activeBirdId);
+      currentIndex = nextIndex >= 0 ? nextIndex : Math.min(currentIndex, deck.birds.length - 1);
     }
 
     isFlipped = false;
@@ -766,7 +738,7 @@
   }
 
   function renderDeckList() {
-    const birds = activeDeck().birds;
+    const birds = [...activeDeck().birds].sort(compareBirdNames);
     deckCount.textContent = birds.length + ' bird' + (birds.length === 1 ? '' : 's');
     goQuizButton.disabled = birds.length === 0;
 
@@ -780,96 +752,63 @@
       return;
     }
 
-    for (let i = 0; i < birds.length; i++) {
-      const bird = birds[i];
+    for (const bird of birds) {
       const item = document.createElement('div');
       item.className = 'deck-item';
+      item.dataset.taxonId = String(bird.id);
 
       const thumb = createThumb(bird.thumbUrl || bird.imageUrl, bird.commonName, 'deck-thumb');
 
       const info = document.createElement('button');
       info.type = 'button';
-      info.dataset.action = 'select';
-      info.dataset.taxonId = String(bird.id);
-      info.className = 'deck-select';
-      info.style.all = 'unset';
-      info.style.cursor = 'pointer';
-      info.style.display = 'block';
-      info.style.minWidth = '0';
+      info.className = 'deck-bird-edit';
+      info.setAttribute('aria-label', 'Edit ' + bird.commonName);
 
       const name = document.createElement('p');
       name.className = 'deck-name';
-      name.textContent = (i === currentIndex ? '• ' : '') + bird.commonName;
+      name.textContent = bird.commonName;
 
       const scientific = document.createElement('p');
       scientific.className = 'deck-scientific';
       scientific.textContent = bird.scientificName || '—';
 
       info.append(name, scientific);
-      info.setAttribute('aria-label', 'Quiz ' + bird.commonName);
-
-      const reorder = document.createElement('div');
-      reorder.className = 'reorder-controls';
-      reorder.append(
-        createMoveButton(bird, 'up', i === 0),
-        createMoveButton(bird, 'down', i === birds.length - 1)
-      );
 
       const actions = document.createElement('div');
       actions.className = 'deck-item-actions';
-
-      const photo = createIconButton({
-        action: 'photo',
-        taxonId: bird.id,
-        label: 'Change photo for ' + bird.commonName,
-        tooltip: 'Change photo',
-        iconSvg: '<path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H5l1-1.5h4L11 4h1.5A1.5 1.5 0 0 1 14 5.5v7A1.5 1.5 0 0 1 12.5 14h-9A1.5 1.5 0 0 1 2 12.5z"/><circle cx="8" cy="9" r="2.5"/>'
-      });
 
       const remove = createIconButton({
         action: 'remove',
         taxonId: bird.id,
         label: 'Remove ' + bird.commonName + ' from deck',
         tooltip: 'Remove from deck',
-        extraClass: 'remove-icon',
         iconSvg: '<path d="M4 4l8 8M12 4l-8 8"/>'
       });
 
-      actions.append(photo, remove);
-      item.append(thumb, info, reorder, actions);
+      actions.append(remove);
+      item.append(thumb, info, actions);
       deckList.appendChild(item);
     }
   }
 
-  function createMoveButton(bird, direction, disabled) {
-    const path = direction === 'up' ? '<path d="M3.5 10 8 5.5 12.5 10"/>' : '<path d="M3.5 6 8 10.5 12.5 6"/>';
-    return createIconButton({
-      action: 'move',
-      direction,
-      taxonId: bird.id,
-      label: 'Move ' + bird.commonName + ' ' + direction,
-      tooltip: direction === 'up' ? 'Move up' : 'Move down',
-      disabled,
-      iconSvg: path
-    });
+  function compareBirdNames(a, b) {
+    return String(a.commonName || '').localeCompare(String(b.commonName || ''), undefined, { sensitivity: 'base' });
   }
 
-  function createIconButton({ action, direction, taxonId, label, tooltip, extraClass, disabled, iconSvg }) {
+  function createIconButton({ action, taxonId, label, tooltip, extraClass, iconSvg }) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'move-chip' + (extraClass ? ' ' + extraClass : '');
+    button.className = 'icon-chip' + (extraClass ? ' ' + extraClass : '');
     button.dataset.action = action;
-    if (direction) button.dataset.direction = direction;
     button.dataset.taxonId = String(taxonId);
-    button.disabled = Boolean(disabled);
     button.setAttribute('aria-label', label);
     button.title = tooltip;
-    button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + iconSvg + '</svg>';
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + iconSvg + '</svg>';
     return button;
   }
 
   function renderCard() {
-    const birds = activeDeck().birds;
+    const birds = getQuizBirds();
     const hasCards = birds.length > 0;
     const bird = hasCards ? birds[currentIndex] : null;
 
@@ -898,7 +837,7 @@
     if (!bird) {
       cardImage.removeAttribute('src');
       cardImage.alt = '';
-      idMarks.disabled = true;
+      idMarks.textContent = '';
       return;
     }
 
@@ -928,17 +867,14 @@
     measureWingspan.textContent = bird.measurementsLoaded ? formatMeasure(measurements.wingspanCm, 'cm') : 'Loading...';
     measureWeight.textContent = bird.measurementsLoaded ? formatMeasure(measurements.weightG, 'g') : 'Loading...';
 
-    idMarks.disabled = false;
-    if (idMarks.value !== (bird.idMarks || '')) {
-      idMarks.value = bird.idMarks || '';
-    }
+    const notes = String(bird.idMarks || '').trim();
+    idMarks.textContent = notes || 'No ID marks added yet.';
+    idMarks.classList.toggle('empty', !notes);
 
     const attributionText = shortAttribution(bird.attribution, bird.licenseCode);
     cardAttribution.textContent = attributionText;
     setLinkState(cardAttribution, bird.sourceUrl || '#', Boolean(bird.sourceUrl));
 
-    // Keep deck list highlight in sync
-    refreshDeckSelectionMarker();
   }
 
   function shortAttribution(attribution, licenseCode) {
@@ -963,35 +899,21 @@
     }
   }
 
-  function refreshDeckSelectionMarker() {
-    const buttons = deckList.querySelectorAll('[data-action="select"]');
-    buttons.forEach((btn) => {
-      const id = Number(btn.dataset.taxonId);
-      const nameEl = btn.querySelector('.deck-name');
-      const bird = activeDeck().birds.find((b) => b.id === id);
-      if (!nameEl || !bird) return;
-      const isCurrent = activeDeck().birds[currentIndex] && activeDeck().birds[currentIndex].id === id;
-      nameEl.textContent = (isCurrent ? '• ' : '') + bird.commonName;
-    });
-  }
-
   function showNext() {
-    const birds = activeDeck().birds;
-    if (birds.length < 2) return;
-    currentIndex = (currentIndex + 1) % birds.length;
+    const birds = getQuizBirds();
+    if (birds.length < 2 || currentIndex >= birds.length - 1) return;
+    currentIndex += 1;
     isFlipped = false;
     renderCard();
-    refreshDeckSelectionMarker();
     maybeLoadMeasurementsForCurrentCard();
   }
 
   function showPrevious() {
-    const birds = activeDeck().birds;
-    if (birds.length < 2) return;
-    currentIndex = (currentIndex - 1 + birds.length) % birds.length;
+    const birds = getQuizBirds();
+    if (birds.length < 2 || currentIndex <= 0) return;
+    currentIndex -= 1;
     isFlipped = false;
     renderCard();
-    refreshDeckSelectionMarker();
     maybeLoadMeasurementsForCurrentCard();
   }
 
@@ -1007,15 +929,16 @@
   function recordResult(outcome) {
     if (showScore) return;
     const deck = activeDeck();
-    const bird = deck.birds[currentIndex];
+    const birds = getQuizBirds();
+    const bird = birds[currentIndex];
     if (!bird) return;
 
     if (!deck.results || typeof deck.results !== 'object') deck.results = {};
     deck.results[String(bird.id)] = outcome;
 
-    if (currentIndex >= deck.birds.length - 1) {
+    if (currentIndex >= birds.length - 1) {
       showScore = true;
-      deck.scoreVisible = true;
+      isFlipped = false;
       saveState();
       renderCard();
       return;
@@ -1028,12 +951,13 @@
   function renderScore() {
     const deck = activeDeck();
     const results = deck.results || {};
-    const total = deck.birds.length;
+    const quizBirds = getQuizBirds();
+    const total = quizBirds.length;
     let correct = 0;
     let answered = 0;
     const missedBirds = [];
 
-    for (const bird of deck.birds) {
+    for (const bird of quizBirds) {
       const outcome = results[String(bird.id)];
       if (outcome === 'correct') {
         correct += 1;
@@ -1086,12 +1010,9 @@
     scoreMissed.hidden = missedBirds.length === 0;
     scoreMissedList.innerHTML = '';
     for (const bird of missedBirds) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
+      const chip = document.createElement('span');
       chip.className = 'score-missed-chip';
-      chip.dataset.birdId = String(bird.id);
       chip.textContent = bird.commonName;
-      chip.setAttribute('aria-label', 'Practice ' + bird.commonName + ' again');
       scoreMissedList.appendChild(chip);
     }
 
@@ -1116,7 +1037,7 @@
 
   async function maybeLoadMeasurementsForCurrentCard() {
     const deckId = activeDeck().id;
-    const bird = activeDeck().birds[currentIndex];
+    const bird = currentQuizBird();
     if (!bird || bird.measurementsLoaded || bird._measurementsLoading) return;
 
     bird._measurementsLoading = true;
@@ -1125,11 +1046,13 @@
     if (!storedBird) return;
 
     storedBird._measurementsLoading = false;
+    if (storedBird.measurementsLoaded) return;
     storedBird.measurements = measurements;
     storedBird.measurementsLoaded = true;
 
     saveState();
-    if (activeView === 'quiz' && state.activeDeckId === deckId && activeDeck().birds[currentIndex] && activeDeck().birds[currentIndex].id === bird.id) {
+    const activeBird = currentQuizBird();
+    if (activeView === 'quiz' && state.activeDeckId === deckId && activeBird && activeBird.id === bird.id) {
       renderCard();
     }
   }
@@ -1180,8 +1103,8 @@
     target.classList.toggle('error', Boolean(isError));
   }
 
-  // Custom photos (web URL or uploaded file)
-  function openPhotoDialog(birdId) {
+  // Bird editor (Build mode only): names, measurements, ID marks, and custom photo
+  function openBirdDialog(birdId) {
     const deck = activeDeck();
     const bird = deck.birds.find((item) => item.id === birdId);
     if (!bird) return;
@@ -1190,13 +1113,20 @@
     pendingPhoto = null;
     photoLoadToken += 1;
 
-    photoDialogBird.textContent = bird.commonName + (bird.scientificName ? ' · ' + bird.scientificName : '');
+    const measurements = bird.measurements || {};
+    editBirdNameInput.value = bird.commonName || '';
+    editBirdScientificInput.value = bird.scientificName || '';
+    editBirdLengthInput.value = measurements.lengthCm === null || measurements.lengthCm === undefined ? '' : String(measurements.lengthCm);
+    editBirdWingspanInput.value = measurements.wingspanCm === null || measurements.wingspanCm === undefined ? '' : String(measurements.wingspanCm);
+    editBirdWeightInput.value = measurements.weightG === null || measurements.weightG === undefined ? '' : String(measurements.weightG);
+    editBirdIdMarksInput.value = bird.idMarks || '';
     photoUrlInput.value = /^https?:/i.test(bird.imageUrl || '') ? bird.imageUrl : '';
+    photoUrlInput.dataset.initialUrl = photoUrlInput.value;
     photoFileInput.value = '';
     photoCreditInput.value = bird.originalPhoto ? (bird.attribution || '') : '';
     photoUrlLoad.disabled = false;
     photoFileInput.disabled = false;
-    photoSaveButton.disabled = true;
+    photoSaveButton.disabled = false;
     photoResetButton.hidden = !bird.originalPhoto;
     setPhotoDialogStatus(bird.originalPhoto ? 'Currently using a custom photo.' : '');
     showPhotoPreview(bird.imageUrl || '');
@@ -1209,7 +1139,7 @@
     photoDialog.focus();
   }
 
-  function closePhotoDialog() {
+  function closeBirdDialog() {
     if (typeof photoDialog.close === 'function' && photoDialog.open) {
       photoDialog.close();
     } else {
@@ -1246,12 +1176,11 @@
   function setPhotoDialogBusy(isBusy) {
     photoUrlLoad.disabled = isBusy;
     photoFileInput.disabled = isBusy;
-    if (isBusy) photoSaveButton.disabled = true;
   }
 
   async function onPhotoUrlSubmit(event) {
     event.preventDefault();
-    if (!photoTarget) return;
+    if (!photoTarget || savingBirdEdits) return;
 
     const rawUrl = photoUrlInput.value.trim();
     let parsed = null;
@@ -1277,14 +1206,13 @@
       if (token !== photoLoadToken || !photoTarget) return;
       pendingPhoto = { url, kind: 'url' };
       showPhotoPreview(url);
-      setPhotoDialogStatus('Preview loaded. Tap Save photo to use it.');
+      setPhotoDialogStatus('Preview loaded. Tap Save changes to apply.');
     } catch (error) {
       if (token !== photoLoadToken || !photoTarget) return;
       setPhotoDialogStatus((error && error.message) || 'Could not load that image URL.', true);
     } finally {
       if (token === photoLoadToken && photoTarget) {
         setPhotoDialogBusy(false);
-        photoSaveButton.disabled = !pendingPhoto;
       }
     }
   }
@@ -1309,7 +1237,7 @@
       if (token !== photoLoadToken || !photoTarget) return;
       pendingPhoto = { url: dataUrl, kind: 'file' };
       showPhotoPreview(dataUrl);
-      setPhotoDialogStatus('Photo ready. Tap Save photo to use it.');
+      setPhotoDialogStatus('Photo ready. Tap Save changes to apply.');
     } catch (error) {
       if (token !== photoLoadToken || !photoTarget) return;
       console.warn('Could not process selected image:', error);
@@ -1317,7 +1245,6 @@
     } finally {
       if (token === photoLoadToken && photoTarget) {
         setPhotoDialogBusy(false);
-        photoSaveButton.disabled = !pendingPhoto;
       }
     }
   }
@@ -1416,73 +1343,153 @@
     bird.sourceUrl = snapshot.sourceUrl;
   }
 
-  function applyPendingPhoto() {
-    if (!photoTarget || !pendingPhoto) return;
+  function stageOriginalPhoto() {
+    if (!photoTarget) return;
+    const bird = findBird(photoTarget.deckId, photoTarget.birdId);
+    if (!bird || !bird.originalPhoto) return;
+
+    pendingPhoto = { kind: 'original' };
+    showPhotoPreview(bird.originalPhoto.imageUrl || '');
+    photoCreditInput.value = bird.originalPhoto.attribution || '';
+    setPhotoDialogStatus('Original photo selected. Tap Save changes to apply.');
+  }
+
+  async function saveBirdEdits() {
+    if (!photoTarget || savingBirdEdits) return;
     const { deckId, birdId } = photoTarget;
     const bird = findBird(deckId, birdId);
     if (!bird) {
-      closePhotoDialog();
+      closeBirdDialog();
       return;
     }
 
-    const credit = photoCreditInput.value.trim();
-    const isWebUrl = pendingPhoto.kind === 'url';
-    const previousSnapshot = currentPhotoSnapshot(bird);
-    const previousOriginal = bird.originalPhoto ? { ...bird.originalPhoto } : null;
-
-    if (!bird.originalPhoto) {
-      bird.originalPhoto = previousSnapshot;
+    const name = editBirdNameInput.value.trim();
+    if (!name) {
+      setPhotoDialogStatus('Please enter a bird name.', true);
+      editBirdNameInput.focus();
+      return;
     }
 
-    bird.imageUrl = pendingPhoto.url;
-    // Uploaded data URLs are large, so reuse imageUrl for thumbnails instead of storing a second copy
-    bird.thumbUrl = isWebUrl ? pendingPhoto.url : '';
-    bird.photoUrl = isWebUrl ? pendingPhoto.url : '';
-    bird.attribution = credit || (isWebUrl ? 'Web photo' : 'My photo');
-    bird.licenseCode = '';
-    bird.sourceUrl = isWebUrl ? pendingPhoto.url : '';
+    const measureFields = [
+      { input: editBirdLengthInput, key: 'lengthCm', label: 'Length' },
+      { input: editBirdWingspanInput, key: 'wingspanCm', label: 'Wingspan' },
+      { input: editBirdWeightInput, key: 'weightG', label: 'Weight' }
+    ];
+    const measurements = {};
+    for (const field of measureFields) {
+      const raw = field.input.value.trim();
+      if (raw === '') {
+        measurements[field.key] = null;
+        continue;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) {
+        setPhotoDialogStatus(field.label + ' must be a non-negative number, or left blank.', true);
+        field.input.focus();
+        return;
+      }
+      measurements[field.key] = value;
+    }
+
+    // Allow saving a URL typed directly into the field even if Preview wasn't tapped
+    let photoChange = pendingPhoto;
+    const rawUrl = photoUrlInput.value.trim();
+    if (!photoChange && rawUrl && rawUrl !== (photoUrlInput.dataset.initialUrl || '')) {
+      let parsed = null;
+      try {
+        parsed = new URL(rawUrl);
+      } catch (error) {
+        parsed = null;
+      }
+      if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+        setPhotoDialogStatus('Enter a valid image URL starting with http:// or https://, or Preview an uploaded photo instead.', true);
+        photoUrlInput.focus();
+        return;
+      }
+
+      savingBirdEdits = true;
+      setPhotoDialogBusy(true);
+      photoSaveButton.disabled = true;
+      setPhotoDialogStatus('Loading image...');
+      try {
+        await verifyImageLoads(parsed.href);
+      } catch (error) {
+        if (photoTarget) {
+          setPhotoDialogStatus((error && error.message) || 'Could not load that image URL.', true);
+        }
+        return;
+      } finally {
+        savingBirdEdits = false;
+        setPhotoDialogBusy(false);
+        photoSaveButton.disabled = false;
+      }
+
+      // Dialog might have been closed or switched while the image loaded
+      if (!photoTarget || photoTarget.birdId !== birdId || !photoDialog.open) return;
+      photoChange = { url: parsed.href, kind: 'url' };
+    }
+
+    const previous = {
+      commonName: bird.commonName,
+      scientificName: bird.scientificName,
+      idMarks: bird.idMarks,
+      measurements: bird.measurements ? { ...bird.measurements } : null,
+      measurementsLoaded: bird.measurementsLoaded,
+      photo: currentPhotoSnapshot(bird),
+      originalPhoto: bird.originalPhoto ? { ...bird.originalPhoto } : null
+    };
+
+    bird.commonName = name;
+    bird.scientificName = editBirdScientificInput.value.trim();
+    bird.measurements = measurements;
+    bird.measurementsLoaded = true;
+    bird.idMarks = editBirdIdMarksInput.value.trim();
+
+    if (photoChange && photoChange.kind === 'original') {
+      if (bird.originalPhoto) {
+        restorePhotoSnapshot(bird, bird.originalPhoto);
+        delete bird.originalPhoto;
+      }
+    } else if (photoChange) {
+      const credit = photoCreditInput.value.trim();
+      const isWebUrl = photoChange.kind === 'url';
+
+      if (!bird.originalPhoto) {
+        bird.originalPhoto = { ...previous.photo };
+      }
+
+      bird.imageUrl = photoChange.url;
+      // Uploaded data URLs are large, so reuse imageUrl for thumbnails instead of storing a second copy
+      bird.thumbUrl = isWebUrl ? photoChange.url : '';
+      bird.photoUrl = isWebUrl ? photoChange.url : '';
+      bird.attribution = credit || (isWebUrl ? 'Web photo' : 'My photo');
+      bird.licenseCode = '';
+      bird.sourceUrl = isWebUrl ? photoChange.url : '';
+    } else {
+      const credit = photoCreditInput.value.trim();
+      if (credit && credit !== (bird.attribution || '')) {
+        bird.attribution = credit;
+      }
+    }
 
     if (!saveState()) {
-      restorePhotoSnapshot(bird, previousSnapshot);
-      if (previousOriginal) bird.originalPhoto = previousOriginal;
+      bird.commonName = previous.commonName;
+      bird.scientificName = previous.scientificName;
+      bird.idMarks = previous.idMarks;
+      bird.measurements = previous.measurements;
+      bird.measurementsLoaded = previous.measurementsLoaded;
+      restorePhotoSnapshot(bird, previous.photo);
+      if (previous.originalPhoto) bird.originalPhoto = previous.originalPhoto;
       else delete bird.originalPhoto;
-      setPhotoDialogStatus('Could not save on this device (storage may be full). Try a web URL or smaller image.', true);
+      setPhotoDialogStatus('Could not save changes on this device (storage may be full). Try a web URL or smaller image.', true);
       return;
     }
 
-    const name = bird.commonName;
-    closePhotoDialog();
-    refreshAfterPhotoChange('Updated photo for "' + name + '".');
+    closeBirdDialog();
+    refreshAfterBirdChange('Saved changes for "' + name + '".');
   }
 
-  function resetBirdPhoto() {
-    if (!photoTarget) return;
-    const { deckId, birdId } = photoTarget;
-    const bird = findBird(deckId, birdId);
-    if (!bird || !bird.originalPhoto) {
-      closePhotoDialog();
-      return;
-    }
-
-    const previousSnapshot = currentPhotoSnapshot(bird);
-    const previousOriginal = bird.originalPhoto;
-
-    restorePhotoSnapshot(bird, previousOriginal);
-    delete bird.originalPhoto;
-
-    if (!saveState()) {
-      restorePhotoSnapshot(bird, previousSnapshot);
-      bird.originalPhoto = previousOriginal;
-      setPhotoDialogStatus('Could not save changes on this device.', true);
-      return;
-    }
-
-    const name = bird.commonName;
-    closePhotoDialog();
-    refreshAfterPhotoChange('Restored original photo for "' + name + '".');
-  }
-
-  function refreshAfterPhotoChange(message) {
+  function refreshAfterBirdChange(message) {
     renderDeckList();
     renderCard();
     if (activeView === 'build') {
@@ -1507,7 +1514,7 @@
                 name: String(deck.name || 'Untitled deck'),
                 birds,
                 results: normalizeResults(deck.results, validIds),
-                scoreVisible: Boolean(deck.scoreVisible) && birds.length > 0
+                scoreVisible: false
               };
             });
           const activeDeckId = decks.some((deck) => deck.id === parsed.activeDeckId) ? parsed.activeDeckId : decks[0].id;
@@ -1586,6 +1593,7 @@
         activeDeckId: state.activeDeckId,
         decks: state.decks.map((deck) => ({
           ...deck,
+          scoreVisible: false,
           birds: deck.birds.map(({ _measurementsLoading, ...rest }) => rest)
         }))
       };
