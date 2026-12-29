@@ -913,7 +913,7 @@
     button.dataset.taxonId = String(taxonId);
     button.setAttribute('aria-label', label);
     button.title = tooltip;
-    button.innerHTML = '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + iconSvg + '</svg>';
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + iconSvg + '</svg>';
     return button;
   }
 

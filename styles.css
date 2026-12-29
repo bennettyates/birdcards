@@ -506,14 +506,14 @@ a {
 }
 
 .icon-chip {
-  width: 24px;
-  height: 24px;
+  width: 12px;
+  height: 12px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   box-shadow: none;
   color: var(--brand-dark);
