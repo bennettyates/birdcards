@@ -43,6 +43,10 @@
   const deckEditRenameButton = document.getElementById('deck-edit-rename-button');
   const deckEditDeleteButton = document.getElementById('deck-edit-delete-button');
   const deckEditStatus = document.getElementById('deck-edit-status');
+  const addBirdDialog = document.getElementById('add-bird-dialog');
+  const openAddBirdButton = document.getElementById('open-add-bird-button');
+  const addBirdDialogClose = document.getElementById('add-bird-dialog-close');
+  const toggleDeckListButton = document.getElementById('toggle-deck-list-button');
   const deckStatus = document.getElementById('deck-status');
   const deckCount = document.getElementById('deck-count');
   const deckList = document.getElementById('deck-list');
@@ -141,6 +145,9 @@
 
   // Edit deck (rename/delete) dialog state
   let editingDeckId = null;
+
+  // Bird list in Birds in deck starts collapsed so Start quiz is immediately reachable
+  let isDeckListOpen = false;
 
   init();
 
@@ -301,6 +308,12 @@
 
     on(searchResults, 'click', onSearchResultsClick);
     on(deckList, 'click', onDeckListClick);
+    on(toggleDeckListButton, 'click', toggleDeckList);
+    on(openAddBirdButton, 'click', openAddBirdDialog);
+    on(addBirdDialogClose, 'click', closeAddBirdDialog);
+    on(addBirdDialog, 'click', (event) => {
+      if (event.target === addBirdDialog) closeAddBirdDialog();
+    });
 
     on(flashcard, 'click', (event) => {
       if (suppressClick) {
@@ -357,7 +370,7 @@
 
     // Keyboard navigation for convenience on desktop
     on(document, 'keydown', (event) => {
-      if ((photoDialog && photoDialog.open) || (importDialog && importDialog.open) || (deckEditDialog && deckEditDialog.open)) return;
+      if ((photoDialog && photoDialog.open) || (importDialog && importDialog.open) || (deckEditDialog && deckEditDialog.open) || (addBirdDialog && addBirdDialog.open)) return;
       if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -404,6 +417,27 @@
     saveState();
     renderDeckList();
     setView('quiz');
+  }
+
+  function openAddBirdDialog() {
+    if (!addBirdDialog || !searchInput) return;
+    if (typeof addBirdDialog.showModal === 'function') {
+      if (!addBirdDialog.open) addBirdDialog.showModal();
+    } else {
+      addBirdDialog.setAttribute('open', '');
+    }
+    addBirdDialog.scrollTop = 0;
+    if (searchResults) renderSearchResults();
+    addBirdDialog.focus();
+  }
+
+  function closeAddBirdDialog() {
+    if (!addBirdDialog) return;
+    if (typeof addBirdDialog.close === 'function' && addBirdDialog.open) {
+      addBirdDialog.close();
+    } else {
+      addBirdDialog.removeAttribute('open');
+    }
   }
 
   function selectDeck(deckId) {
@@ -1406,7 +1440,25 @@
     setStatus('Removed "' + removed.commonName + '" from "' + deck.name + '".', 'search');
   }
 
+  function toggleDeckList() {
+    if (!toggleDeckListButton || !deckList) return;
+    isDeckListOpen = !isDeckListOpen;
+    syncDeckListVisibility();
+  }
+
+  function syncDeckListVisibility() {
+    if (!toggleDeckListButton || !deckList) return;
+    deckList.hidden = !isDeckListOpen;
+    toggleDeckListButton.setAttribute('aria-expanded', String(isDeckListOpen));
+    toggleDeckListButton.setAttribute('aria-label', isDeckListOpen ? 'Hide birds in deck' : 'Show birds in deck');
+    toggleDeckListButton.title = isDeckListOpen ? 'Hide birds' : 'Show birds';
+    toggleDeckListButton.innerHTML = isDeckListOpen
+      ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m1 1 22 22"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+
   function renderDeckList() {
+    syncDeckListVisibility();
     const birds = [...activeDeck().birds].sort(compareBirdNames);
     deckCount.textContent = birds.length + ' bird' + (birds.length === 1 ? '' : 's');
     goQuizButton.disabled = birds.length === 0;

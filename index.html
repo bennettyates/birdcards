@@ -34,11 +34,19 @@
           <p id="deck-status" class="status" role="status" aria-live="polite"></p>
         </section>
 
-        <div class="build-grid">
-          <section class="panel" aria-label="Birds in deck">
-            <h2 class="panel-title">Birds in deck</h2>
-            <div class="deck-count-row">
-              <span id="deck-count" class="count-pill">0 birds</span>
+        <section class="panel" aria-label="Birds in deck">
+          <h2 class="panel-title">Birds in deck</h2>
+          <div class="deck-count-row">
+            <span id="deck-count" class="count-pill">0 birds</span>
+            <div class="deck-panel-actions">
+              <button id="toggle-deck-list-button" class="deck-toggle-button" type="button" aria-label="Show birds in deck" aria-expanded="false" aria-controls="deck-list" title="Show birds">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button id="open-add-bird-button" class="deck-add-button" type="button" aria-label="Add a bird" title="Add a bird">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+              </button>
               <button id="export-deck-button" class="deck-export-button" type="button" aria-label="Export deck as JSON" title="Export deck as JSON">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -47,21 +55,10 @@
                 </svg>
               </button>
             </div>
-            <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
-            <button id="go-quiz-button" class="control-button primary full-width" type="button" title="Start quiz">Start quiz</button>
-          </section>
-
-          <section class="panel" aria-label="Add a bird">
-            <h2 class="panel-title">Add a bird</h2>
-            <div class="search-row">
-              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." aria-label="Search by bird name" title="Search by bird name" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
-              <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search" title="Clear search">Clear</button>
-            </div>
-
-            <div id="search-status" class="status" role="status" aria-live="polite"></div>
-            <ul id="search-results" class="results" aria-label="Search results"></ul>
-          </section>
-        </div>
+          </div>
+          <div id="deck-list" class="deck-list" aria-label="Birds in selected deck" hidden></div>
+          <button id="go-quiz-button" class="control-button primary full-width" type="button" title="Start quiz">Start quiz</button>
+        </section>
       </section>
 
       <!-- Quiz view (full screen) -->
@@ -301,6 +298,24 @@
         <button id="deck-edit-delete-button" class="control-button danger-button" type="button">Delete</button>
         <button id="deck-edit-cancel-button" class="control-button" type="button">Cancel</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Add a bird dialog (Build mode, opened by the add icon in Birds in deck): search iNaturalist and add birds -->
+  <dialog id="add-bird-dialog" class="photo-dialog add-bird-dialog" aria-labelledby="add-bird-dialog-title" tabindex="-1">
+    <div class="photo-dialog-inner">
+      <div class="photo-dialog-header">
+        <h2 id="add-bird-dialog-title">Add a bird</h2>
+        <button id="add-bird-dialog-close" class="photo-dialog-close" type="button" aria-label="Close add bird dialog" title="Close">&times;</button>
+      </div>
+
+      <div class="search-row">
+        <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." aria-label="Search by bird name" title="Search by bird name" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
+        <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search" title="Clear search">Clear</button>
+      </div>
+
+      <div id="search-status" class="status" role="status" aria-live="polite"></div>
+      <ul id="search-results" class="results" aria-label="Search results"></ul>
     </div>
   </dialog>
 
