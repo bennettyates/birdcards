@@ -4,8 +4,8 @@ A simple, mobile-friendly bird flashcard web app you can host on GitHub Pages.
 
 ## Features
 
-- **Multiple decks**: create, rename, select, and delete named decks
-- **Export / import decks**: export the selected deck (bird details, measurements, ID marks, and custom photos) to a JSON file. **Import deck** opens a dialog where you can add a featured deck from the repo (`decks/`) or tap **From file** to load a deck JSON file from your device — both add a new deck without overwriting your existing decks (name collisions get an "(imported)" suffix)
+- **Multiple decks**: tap a deck pill to select it (each pill shows the bird count on the left, then the deck name and a pencil icon), or tap its pencil icon to open the **Edit deck** dialog to rename or delete it. Tap the **+** pill at the end of the list to open the **Add a deck** dialog, which offers **New deck**, **Featured decks** (one-tap add from `decks/` in the repo), and **From file**
+- **Export / import decks**: export the selected deck (bird details, measurements, ID marks, and custom photos) to a JSON file using the download icon at the top right of the bird list. Importing (featured or from file) adds a new deck without overwriting existing decks (name collisions get an "(imported)" suffix)
 - **Build view**: search iNaturalist (filtered to birds), add birds to the selected deck, and browse them listed alphabetically by name. Click a bird to edit its details; use the X icon to remove it
 - **Edit bird**: in Build mode, click a bird to open an editor for its common name, scientific name, length/wingspan/weight measurements, ID marks, and photo (change via a web image URL with optional preview or an uploaded file, with optional photo credit, or restore the original iNaturalist photo). Changes save together when you press **Save changes**
 - **Start quiz**: press the **Start quiz** button in the Build view to begin a quiz
@@ -43,9 +43,9 @@ Then open:
 
 ## Adding featured decks
 
-Featured decks appear in the **Import deck** dialog and are fetched from the `decks/` folder in this repository.
+Featured decks appear under **Featured decks** in the **Add a deck** dialog (opened via the **+** pill at the end of the deck list) and are fetched from the `decks/` folder in this repository.
 
-1. Build a deck in the app (its photos, attributions, measurements, and ID marks are saved with it) and click **Export deck**.
+1. Build a deck in the app (its photos, attributions, measurements, and ID marks are saved with it) and tap the download icon at the top right of the bird list to export it as JSON.
 2. Put the exported `.json` file in `decks/` (use lowercase hyphenated filenames, e.g. `decks/warblers.json`). Prefer iNaturalist/web photo URLs over large uploaded photos so files and browser storage stay small.
 3. Add an entry to `decks/index.json`:
 
@@ -63,7 +63,7 @@ Featured decks appear in the **Import deck** dialog and are fetched from the `de
    ```
 
    `file` is required and must be a path relative to `decks/`. `name`, `description`, and `count` (bird count displayed next to the title) are optional; `name` falls back to the filename if omitted.
-4. Commit and push. The **Import deck** dialog fetches `decks/index.json` and each deck file with `cache: "no-cache"`, so new decks show up on the next page reload without waiting for GitHub Pages' 10-minute cache.
+4. Commit and push. The **Add a deck** dialog fetches `decks/index.json` and each deck file with `cache: "no-cache"`, so new decks show up the next time you open the dialog without waiting for GitHub Pages' 10-minute cache.
 
 ## Notes
 
@@ -77,4 +77,4 @@ Featured decks appear in the **Import deck** dialog and are fetched from the `de
 - `index.html` – app markup (Build and Quiz views)
 - `styles.css` – mobile-first styling
 - `app.js` – deck management, search, iNaturalist/BirdFYI enrichment, local storage, and flashcard interactions
-- `decks/` – featured deck JSON files plus the `index.json` manifest shown in the Import deck dialog
+- `decks/` – featured deck JSON files plus the `index.json` manifest shown in the Add a deck dialog

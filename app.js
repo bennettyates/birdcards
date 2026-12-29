@@ -31,9 +31,18 @@
   const importDialogClose = document.getElementById('import-dialog-close');
   const importDialogDone = document.getElementById('import-dialog-done');
   const importFromFileButton = document.getElementById('import-from-file-button');
+  const newDeckDialogInput = document.getElementById('new-deck-dialog-input');
+  const newDeckCreateButton = document.getElementById('new-deck-create-button');
   const importDialogStatus = document.getElementById('import-dialog-status');
   const featuredDecksList = document.getElementById('featured-decks-list');
   const featuredDecksStatus = document.getElementById('featured-decks-status');
+  const deckEditDialog = document.getElementById('deck-edit-dialog');
+  const deckEditDialogClose = document.getElementById('deck-edit-dialog-close');
+  const deckEditCancelButton = document.getElementById('deck-edit-cancel-button');
+  const deckEditNameInput = document.getElementById('deck-edit-name-input');
+  const deckEditRenameButton = document.getElementById('deck-edit-rename-button');
+  const deckEditDeleteButton = document.getElementById('deck-edit-delete-button');
+  const deckEditStatus = document.getElementById('deck-edit-status');
   const deckStatus = document.getElementById('deck-status');
   const deckCount = document.getElementById('deck-count');
   const deckList = document.getElementById('deck-list');
@@ -130,6 +139,9 @@
   let featuredImportingFile = null;
   const addedFeaturedFiles = new Set();
 
+  // Edit deck (rename/delete) dialog state
+  let editingDeckId = null;
+
   init();
 
   function init() {
@@ -143,7 +155,7 @@
     if (initialQuery) {
       runSearch(initialQuery);
     } else {
-      setStatus('Search for a bird to build your deck.', 'search');
+      setStatus('', 'search');
     }
 
     // Catch late form-value restoration by mobile browsers after initial load
@@ -200,9 +212,18 @@
     on(markMissedButton, 'click', () => recordResult('missed'));
 
     on(deckTabs, 'click', (event) => {
-      const button = event.target.closest('button[data-deck-id]');
-      if (!button) return;
-      selectDeck(button.dataset.deckId);
+      if (event.target.closest('.deck-tab-add')) {
+        openImportDialog();
+        return;
+      }
+      const editButton = event.target.closest('button[data-edit-deck-id]');
+      if (editButton) {
+        openDeckEditDialog(editButton.dataset.editDeckId);
+        return;
+      }
+      const pill = event.target.closest('.deck-tab[data-deck-id]');
+      if (!pill) return;
+      selectDeck(pill.dataset.deckId);
     });
 
     on(newDeckButton, 'click', createDeckFromInput);
@@ -211,6 +232,13 @@
     on(importDeckInput, 'change', onImportDeckFileChange);
     on(importDialogClose, 'click', closeImportDialog);
     on(importDialogDone, 'click', closeImportDialog);
+    on(newDeckCreateButton, 'click', createDeckFromDialog);
+    on(newDeckDialogInput, 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        createDeckFromDialog();
+      }
+    });
     on(importFromFileButton, 'click', () => {
       closeImportDialog();
       if (importDeckInput) importDeckInput.click();
@@ -226,41 +254,32 @@
     on(deckNameInput, 'keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        createDeckFromInput();
+        renameActiveDeckFromInput();
       }
     });
 
-    on(renameDeckButton, 'click', () => {
-      const deck = activeDeck();
-      const newName = deckNameInput.value.trim();
-      if (!newName) {
-        deckStatus.textContent = 'Type a name first, then tap Rename.';
-        deckNameInput.focus();
-        return;
-      }
-      deck.name = newName;
-      saveState();
-      renderDeckTabs();
-      renderQuizHeader();
-      deckStatus.textContent = 'Renamed deck to "' + newName + '".';
-    });
+    on(renameDeckButton, 'click', renameActiveDeckFromInput);
 
     on(deleteDeckButton, 'click', () => {
-      if (state.decks.length <= 1) return;
-      const deck = activeDeck();
-      const ok = window.confirm('Delete deck "' + deck.name + '" and its ' + deck.birds.length + ' bird' + (deck.birds.length === 1 ? '' : 's') + ' from this device?');
-      if (!ok) return;
+      const result = deleteDeckById(state.activeDeckId);
+      if (result.ok) deckStatus.textContent = 'Deleted deck "' + result.name + '".';
+    });
 
-      const index = state.decks.findIndex((item) => item.id === deck.id);
-      state.decks.splice(index, 1);
-      state.activeDeckId = state.decks[Math.min(index, state.decks.length - 1)].id;
-      currentIndex = 0;
-      isFlipped = false;
-      quizOrderIds = [];
-      showScore = false;
-      saveState();
-      renderAll();
-      deckStatus.textContent = 'Deleted deck "' + deck.name + '".';
+    on(deckEditDialogClose, 'click', closeDeckEditDialog);
+    on(deckEditCancelButton, 'click', closeDeckEditDialog);
+    on(deckEditRenameButton, 'click', renameDeckFromEditDialog);
+    on(deckEditDeleteButton, 'click', deleteDeckFromEditDialog);
+    on(deckEditNameInput, 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        renameDeckFromEditDialog();
+      }
+    });
+    on(deckEditDialog, 'click', (event) => {
+      if (event.target === deckEditDialog) closeDeckEditDialog();
+    });
+    on(deckEditDialog, 'close', () => {
+      editingDeckId = null;
     });
 
     on(searchInput, 'input', onSearchInput);
@@ -338,7 +357,7 @@
 
     // Keyboard navigation for convenience on desktop
     on(document, 'keydown', (event) => {
-      if ((photoDialog && photoDialog.open) || (importDialog && importDialog.open)) return;
+      if ((photoDialog && photoDialog.open) || (importDialog && importDialog.open) || (deckEditDialog && deckEditDialog.open)) return;
       if (activeView !== 'quiz' || showScore || shouldIgnoreGlobalKey(event)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -399,14 +418,7 @@
     deckStatus.textContent = 'Selected "' + activeDeck().name + '".';
   }
 
-  function createDeckFromInput() {
-    const name = deckNameInput.value.trim();
-    if (!name) {
-      deckStatus.textContent = 'Type a name for your new deck.';
-      deckNameInput.focus();
-      return;
-    }
-
+  function createNewDeck(name) {
     const id = makeId('deck');
     state.decks.push({ id, name, birds: [] });
     state.activeDeckId = id;
@@ -414,10 +426,137 @@
     isFlipped = false;
     showScore = false;
     quizOrderIds = [];
-    deckNameInput.value = '';
     saveState();
     renderAll();
+  }
+
+  function createDeckFromInput() {
+    if (!deckNameInput) return;
+    const name = deckNameInput.value.trim();
+    if (!name) {
+      deckStatus.textContent = 'Type a name for your new deck.';
+      deckNameInput.focus();
+      return;
+    }
+    createNewDeck(name);
     deckStatus.textContent = 'Created deck "' + name + '".';
+  }
+
+  function createDeckFromDialog() {
+    if (!newDeckDialogInput) return;
+    const name = newDeckDialogInput.value.trim();
+    if (!name) {
+      setImportDialogStatus('Type a name for your new deck.', true);
+      newDeckDialogInput.focus();
+      return;
+    }
+    newDeckDialogInput.value = '';
+    createNewDeck(name);
+    closeImportDialog();
+    deckStatus.textContent = 'Created deck "' + name + '".';
+  }
+
+  function renameActiveDeckFromInput() {
+    if (!deckNameInput) return;
+    const deck = activeDeck();
+    const newName = deckNameInput.value.trim();
+    if (!newName) {
+      deckStatus.textContent = 'Type a name first, then tap Rename.';
+      deckNameInput.focus();
+      return;
+    }
+    deck.name = newName;
+    saveState();
+    renderDeckTabs();
+    renderQuizHeader();
+    deckStatus.textContent = 'Renamed deck to "' + newName + '".';
+  }
+
+  function openDeckEditDialog(deckId) {
+    if (!deckEditDialog || !deckEditNameInput) return;
+    const deck = state.decks.find((item) => item.id === deckId) || activeDeck();
+    if (!deck) return;
+
+    editingDeckId = deck.id;
+    deckEditNameInput.value = deck.name;
+    setDeckEditStatus('', false);
+    if (deckEditDeleteButton) deckEditDeleteButton.disabled = state.decks.length <= 1;
+
+    if (typeof deckEditDialog.showModal === 'function') {
+      if (!deckEditDialog.open) deckEditDialog.showModal();
+    } else {
+      deckEditDialog.setAttribute('open', '');
+    }
+    deckEditDialog.focus();
+  }
+
+  function closeDeckEditDialog() {
+    if (!deckEditDialog) return;
+    if (typeof deckEditDialog.close === 'function' && deckEditDialog.open) {
+      deckEditDialog.close();
+    } else {
+      deckEditDialog.removeAttribute('open');
+    }
+    editingDeckId = null;
+  }
+
+  function setDeckEditStatus(message, isError) {
+    if (!deckEditStatus) return;
+    deckEditStatus.textContent = message || '';
+    deckEditStatus.classList.toggle('error', Boolean(isError));
+  }
+
+  function renameDeckFromEditDialog() {
+    if (!deckEditNameInput) return;
+    const deck = state.decks.find((item) => item.id === editingDeckId) || activeDeck();
+    if (!deck) return;
+
+    const newName = deckEditNameInput.value.trim();
+    if (!newName) {
+      setDeckEditStatus('Type a name first, then tap Rename.', true);
+      deckEditNameInput.focus();
+      return;
+    }
+
+    deck.name = newName;
+    saveState();
+    renderAll();
+    closeDeckEditDialog();
+    deckStatus.textContent = 'Renamed deck to "' + newName + '".';
+  }
+
+  function deleteDeckById(deckId) {
+    if (state.decks.length <= 1) return { ok: false, reason: 'last' };
+    const index = state.decks.findIndex((item) => item.id === deckId);
+    if (index === -1) return { ok: false, reason: 'missing' };
+    const deck = state.decks[index];
+    const ok = window.confirm('Delete deck "' + deck.name + '" and its ' + deck.birds.length + ' bird' + (deck.birds.length === 1 ? '' : 's') + ' from this device?');
+    if (!ok) return { ok: false, reason: 'cancelled' };
+
+    const wasActive = state.activeDeckId === deck.id;
+    state.decks.splice(index, 1);
+    if (wasActive) {
+      state.activeDeckId = state.decks[Math.min(index, state.decks.length - 1)].id;
+      currentIndex = 0;
+      isFlipped = false;
+      quizOrderIds = [];
+      showScore = false;
+    }
+    saveState();
+    renderAll();
+    return { ok: true, name: deck.name };
+  }
+
+  function deleteDeckFromEditDialog() {
+    const targetId = editingDeckId || state.activeDeckId;
+    if (state.decks.length <= 1) {
+      setDeckEditStatus('At least one deck must remain. Create another deck before deleting this one.', true);
+      return;
+    }
+    const result = deleteDeckById(targetId);
+    if (!result.ok) return;
+    closeDeckEditDialog();
+    deckStatus.textContent = 'Deleted deck "' + result.name + '".';
   }
 
   function makeId(prefix) {
@@ -566,7 +705,7 @@
     event.target.value = '';
     if (!file) return;
 
-    importDeckButton.disabled = true;
+    if (importDeckButton) importDeckButton.disabled = true;
     try {
       const text = await file.text();
       const parsed = parseImportedDeck(text, file.name);
@@ -581,7 +720,7 @@
       const reason = (error && error.message) || 'invalid file.';
       setStatus('Could not import "' + file.name + '": ' + reason, 'deck', true);
     } finally {
-      importDeckButton.disabled = false;
+      if (importDeckButton) importDeckButton.disabled = false;
     }
   }
 
@@ -590,6 +729,7 @@
     addedFeaturedFiles.clear();
     featuredImportingFile = null;
     featuredEntries = [];
+    if (newDeckDialogInput) newDeckDialogInput.value = '';
     setImportDialogStatus('');
     if (importFromFileButton) importFromFileButton.disabled = false;
 
@@ -787,7 +927,7 @@
   function renderAll() {
     clampIndex();
     renderDeckTabs();
-    deckNameInput.value = activeDeck().name;
+    if (deckNameInput) deckNameInput.value = activeDeck().name;
     renderDeckList();
     renderSearchResults();
     renderQuizHeader();
@@ -806,26 +946,49 @@
   }
 
   function renderDeckTabs() {
-    deleteDeckButton.disabled = state.decks.length <= 1;
+    if (deleteDeckButton) deleteDeckButton.disabled = state.decks.length <= 1;
     deckTabs.innerHTML = '';
     for (const deck of state.decks) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'deck-tab' + (deck.id === state.activeDeckId ? ' active' : '');
-      button.dataset.deckId = deck.id;
-      button.setAttribute('aria-pressed', String(deck.id === state.activeDeckId));
+      const item = document.createElement('div');
+      item.className = 'deck-tab' + (deck.id === state.activeDeckId ? ' active' : '');
+      item.dataset.deckId = deck.id;
+
+      const selectButton = document.createElement('button');
+      selectButton.type = 'button';
+      selectButton.className = 'deck-tab-select';
+      selectButton.dataset.deckId = deck.id;
+      selectButton.setAttribute('aria-pressed', String(deck.id === state.activeDeckId));
+      selectButton.setAttribute('aria-label', 'Select deck "' + deck.name + '"');
+      selectButton.title = 'Select this deck';
 
       const name = document.createElement('span');
       name.className = 'deck-tab-name';
       name.textContent = deck.name;
+      selectButton.appendChild(name);
+
+      const editButton = document.createElement('button');
+      editButton.type = 'button';
+      editButton.className = 'deck-tab-edit';
+      editButton.dataset.editDeckId = deck.id;
+      editButton.setAttribute('aria-label', 'Rename or delete deck "' + deck.name + '"');
+      editButton.title = 'Rename or delete deck';
+      editButton.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
 
       const count = document.createElement('span');
       count.className = 'deck-tab-count';
       count.textContent = String(deck.birds.length);
 
-      button.append(name, count);
-      deckTabs.appendChild(button);
+      item.append(count, selectButton, editButton);
+      deckTabs.appendChild(item);
     }
+
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'deck-tab deck-tab-add';
+    addButton.setAttribute('aria-label', 'Add a deck: new, featured, or from file');
+    addButton.title = 'Add a deck';
+    addButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    deckTabs.appendChild(addButton);
   }
 
   function renderQuizHeader() {
@@ -853,7 +1016,7 @@
       currentResults = [];
       lastSearchQuery = '';
       renderSearchResults();
-      setStatus('Search for a bird to build your deck.', 'search');
+      setStatus('', 'search');
       return true;
     }
     if (query.length < 2) {
@@ -1055,6 +1218,7 @@
       const alreadyAdded = birds.some((item) => item.id === bird.id);
       button.textContent = alreadyAdded ? 'Added' : 'Add';
       button.disabled = alreadyAdded;
+      button.title = alreadyAdded ? 'Already in this deck' : 'Add to this deck';
 
       li.append(thumb, textWrap, button);
       searchResults.appendChild(li);
@@ -1252,7 +1416,7 @@
     if (birds.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'deck-empty';
-      empty.textContent = 'No birds in this deck yet. Search above and add a few.';
+      empty.textContent = 'No birds in this deck yet.';
       deckList.appendChild(empty);
       return;
     }
@@ -1268,6 +1432,7 @@
       info.type = 'button';
       info.className = 'deck-bird-edit';
       info.setAttribute('aria-label', 'Edit ' + bird.commonName);
+      info.title = 'Edit bird details and photo';
 
       const name = document.createElement('p');
       name.className = 'deck-name';

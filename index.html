@@ -26,65 +26,40 @@
     <main>
       <!-- Build view -->
       <section id="view-build" class="view" aria-label="Build decks">
-        <section class="panel decks-panel" aria-labelledby="decks-heading">
-          <div class="panel-header">
-            <div>
-              <p class="section-label">1. Choose a deck</p>
-              <h2 id="decks-heading">Your decks</h2>
-            </div>
-          </div>
-
+        <section class="panel decks-panel" aria-label="Decks">
+          <h2 class="panel-title">Decks</h2>
           <div id="deck-tabs" class="deck-tabs" aria-label="Decks"></div>
 
-          <div class="deck-form">
-            <label class="sr-only" for="deck-name-input">Deck name</label>
-            <input id="deck-name-input" class="deck-name-input" type="text" maxlength="40" placeholder="Deck name (e.g. Backyard birds)" autocomplete="off">
-            <button id="new-deck-button" class="control-button primary" type="button">New deck</button>
-            <button id="rename-deck-button" class="control-button" type="button">Rename</button>
-            <button id="delete-deck-button" class="control-button danger-button" type="button">Delete</button>
-          </div>
-          <p class="hint">The name field applies to the selected deck: edit it and tap <strong>Rename</strong>, or type a new name and tap <strong>New deck</strong>.</p>
-          <div class="deck-io-row">
-            <button id="export-deck-button" class="control-button deck-io-button" type="button">Export deck</button>
-            <button id="import-deck-button" class="control-button deck-io-button" type="button">Import deck</button>
-            <input id="import-deck-input" type="file" accept=".json,application/json" hidden>
-          </div>
-          <p class="hint">Export saves the selected deck as a JSON file (including custom photos and ID marks). Import opens a dialog to add a featured deck or load one from a JSON file.</p>
+          <input id="import-deck-input" type="file" accept=".json,application/json" hidden>
           <p id="deck-status" class="status" role="status" aria-live="polite"></p>
         </section>
 
         <div class="build-grid">
-          <section class="panel" aria-labelledby="build-deck-heading">
-            <div class="panel-header">
-              <div>
-                <p class="section-label">2. Add birds</p>
-                <h2 id="build-deck-heading">Find birds</h2>
-              </div>
-              <p class="panel-note">Powered by iNaturalist</p>
+          <section class="panel" aria-label="Birds in deck">
+            <h2 class="panel-title">Birds in deck</h2>
+            <div class="deck-count-row">
+              <span id="deck-count" class="count-pill">0 birds</span>
+              <button id="export-deck-button" class="deck-export-button" type="button" aria-label="Export deck as JSON" title="Export deck as JSON">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <path d="m7 10 5 5 5-5"/>
+                  <path d="M12 15V3"/>
+                </svg>
+              </button>
             </div>
+            <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
+            <button id="go-quiz-button" class="control-button primary full-width" type="button" title="Start quiz">Start quiz</button>
+          </section>
 
-            <label class="search-label" for="search-input">Search by bird name</label>
+          <section class="panel" aria-label="Add a bird">
+            <h2 class="panel-title">Add a bird</h2>
             <div class="search-row">
-              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
-              <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search">Clear</button>
+              <input id="search-input" class="search-input" type="search" placeholder="Try “blue jay”, “heron”, “owl”..." aria-label="Search by bird name" title="Search by bird name" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
+              <button id="clear-search" class="ghost-button" type="button" aria-label="Clear search" title="Clear search">Clear</button>
             </div>
-            <p class="hint">Search uses free iNaturalist data filtered to birds. Add birds to the selected deck.</p>
 
             <div id="search-status" class="status" role="status" aria-live="polite"></div>
             <ul id="search-results" class="results" aria-label="Search results"></ul>
-          </section>
-
-          <section class="panel" aria-labelledby="deck-list-heading">
-            <div class="panel-header deck-header">
-              <div>
-                <p class="section-label">3. In this deck</p>
-                <h2 id="deck-list-heading">Ready to practice</h2>
-              </div>
-              <span id="deck-count" class="count-pill">0 birds</span>
-            </div>
-            <p class="hint">Saved on this device and listed alphabetically. Click a bird to edit its details or photo, or use the X to remove it.</p>
-            <div id="deck-list" class="deck-list" aria-label="Birds in selected deck"></div>
-            <button id="go-quiz-button" class="control-button primary full-width" type="button">Start quiz</button>
           </section>
         </div>
       </section>
@@ -270,18 +245,25 @@
     </div>
   </dialog>
 
-  <!-- Import deck dialog (Build mode): featured decks from the repo or a JSON file -->
+  <!-- Add deck dialog (Build mode, opened by the + deck pill): new deck, featured decks from repo, or JSON file -->
   <dialog id="import-dialog" class="photo-dialog import-dialog" aria-labelledby="import-dialog-title" tabindex="-1">
     <div class="photo-dialog-inner">
       <div class="photo-dialog-header">
         <div>
-          <p class="section-label">Add a deck</p>
-          <h2 id="import-dialog-title">Import a deck</h2>
+          <p class="section-label">Decks</p>
+          <h2 id="import-dialog-title">Add a deck</h2>
         </div>
-        <button id="import-dialog-close" class="photo-dialog-close" type="button" aria-label="Close import dialog">&times;</button>
+        <button id="import-dialog-close" class="photo-dialog-close" type="button" aria-label="Close add deck dialog">&times;</button>
       </div>
 
       <p id="import-dialog-status" class="status" role="status" aria-live="polite"></p>
+
+      <p class="import-section-heading import-section-heading-first">New deck</p>
+      <div class="new-deck-dialog-form">
+        <label class="sr-only" for="new-deck-dialog-input">New deck name</label>
+        <input id="new-deck-dialog-input" class="deck-name-input" type="text" maxlength="40" placeholder="Deck name (e.g. Backyard birds)" autocomplete="off">
+        <button id="new-deck-create-button" class="control-button primary" type="button">New deck</button>
+      </div>
 
       <p class="import-section-heading">Featured decks</p>
       <p id="featured-decks-status" class="status" role="status" aria-live="polite"></p>
@@ -292,6 +274,32 @@
       <div class="import-dialog-actions">
         <button id="import-from-file-button" class="control-button primary" type="button">From file</button>
         <button id="import-dialog-done" class="control-button" type="button">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Edit deck dialog (Build mode, opened by the pencil icon on a deck pill): rename or delete -->
+  <dialog id="deck-edit-dialog" class="photo-dialog deck-edit-dialog" aria-labelledby="deck-edit-dialog-title" tabindex="-1">
+    <div class="photo-dialog-inner">
+      <div class="photo-dialog-header">
+        <div>
+          <p class="section-label">Deck settings</p>
+          <h2 id="deck-edit-dialog-title">Edit deck</h2>
+        </div>
+        <button id="deck-edit-dialog-close" class="photo-dialog-close" type="button" aria-label="Close edit deck dialog">&times;</button>
+      </div>
+
+      <div class="photo-field">
+        <label class="search-label" for="deck-edit-name-input">Deck name</label>
+        <input id="deck-edit-name-input" class="search-input" type="text" maxlength="40" autocomplete="off">
+      </div>
+
+      <p id="deck-edit-status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="photo-dialog-actions">
+        <button id="deck-edit-rename-button" class="control-button primary" type="button">Rename</button>
+        <button id="deck-edit-delete-button" class="control-button danger-button" type="button">Delete</button>
+        <button id="deck-edit-cancel-button" class="control-button" type="button">Cancel</button>
       </div>
     </div>
   </dialog>
