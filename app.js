@@ -1198,10 +1198,10 @@
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
 
-    // Swipe right marks correct and advances; swipe left goes back to the previous bird.
+    // Natural touch paging: swipe left advances (mark correct); swipe right goes back to previous bird.
     if (absX >= SWIPE_THRESHOLD_PX && absX > absY * 1.2 && elapsed < 1000) {
       suppressClick = true;
-      if (dx > 0) {
+      if (dx < 0) {
         recordResult('correct');
       } else {
         showPrevious();
