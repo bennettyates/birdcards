@@ -1198,10 +1198,14 @@
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
 
-    // Any swipe counts as "correct" (front or back), unless the user taps Miss.
+    // Swipe right marks correct and advances; swipe left goes back to the previous bird.
     if (absX >= SWIPE_THRESHOLD_PX && absX > absY * 1.2 && elapsed < 1000) {
       suppressClick = true;
-      recordResult('correct');
+      if (dx > 0) {
+        recordResult('correct');
+      } else {
+        showPrevious();
+      }
       window.setTimeout(() => { suppressClick = false; }, 0);
       return;
     }
