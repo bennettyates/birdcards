@@ -17,6 +17,18 @@
       "name": "North American Owls",
       "description": "Nocturnal hunters from tiny screech-owls to powerful Great Horned Owls.",
       "count": 6
+    },
+    {
+      "file": "northeast-warblers-spring.json",
+      "name": "Northeast Warblers (Spring Plumage)",
+      "description": "31 common Northeast warblers photographed in spring (Apr-May), with breeding-plumage Creative Commons photos (adult males where dimorphic).",
+      "count": 31
+    },
+    {
+      "file": "northeast-warblers-fall.json",
+      "name": "Northeast Warblers (Fall Plumage)",
+      "description": "31 common Northeast warblers photographed in fall (Sep-Oct), with fall and nonbreeding-plumage Creative Commons photos.",
+      "count": 31
     }
   ]
 }
