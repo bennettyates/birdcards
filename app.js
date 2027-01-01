@@ -55,6 +55,7 @@
   const emptyBuildButton = document.getElementById('empty-build-button');
   const quizEmpty = document.getElementById('quiz-empty');
   const quizStage = document.getElementById('quiz-stage');
+  const quizHint = document.getElementById('quiz-hint');
   const answerPills = document.getElementById('answer-pills');
   const markMissedButton = document.getElementById('mark-missed');
   const scorePage = document.getElementById('score-page');
@@ -149,6 +150,15 @@
   // Bird list in Birds in deck starts collapsed so Start quiz is immediately reachable
   let isDeckListOpen = false;
 
+  // One-time quiz gesture hint
+  const QUIZ_HINT_KEY = 'birdcards_quiz_hint_seen_v1';
+  let quizHintSeen = false;
+  try {
+    quizHintSeen = localStorage.getItem(QUIZ_HINT_KEY) === '1';
+  } catch (error) {
+    quizHintSeen = false;
+  }
+
   init();
 
   function init() {
@@ -202,6 +212,28 @@
   function currentQuizBird() {
     const birds = getQuizBirds();
     return birds[currentIndex] || null;
+  }
+
+  function shouldShowQuizHint() {
+    if (quizHintSeen) return false;
+    if (activeView !== 'quiz' || showScore) return false;
+    return getQuizBirds().length > 0;
+  }
+
+  function markQuizHintSeen() {
+    if (quizHintSeen) return;
+    quizHintSeen = true;
+    try {
+      localStorage.setItem(QUIZ_HINT_KEY, '1');
+    } catch (error) {
+      // localStorage may be unavailable; keep in-memory state
+    }
+    if (quizHint) quizHint.hidden = true;
+  }
+
+  function renderQuizHint() {
+    if (!quizHint) return;
+    quizHint.hidden = !shouldShowQuizHint();
   }
 
   function bindEvents() {
@@ -1538,6 +1570,7 @@
       quizEmpty.hidden = true;
       quizStage.hidden = true;
       if (answerPills) answerPills.hidden = true;
+      if (quizHint) quizHint.hidden = true;
       progress.hidden = true;
       scorePage.hidden = false;
       renderScore();
@@ -1550,6 +1583,7 @@
     quizStage.hidden = !hasCards;
     // Only show the Miss pill on the answer side
     if (answerPills) answerPills.hidden = !(hasCards && isFlipped);
+    renderQuizHint();
 
     flashcard.classList.toggle('flipped', isFlipped);
     flashcard.setAttribute('aria-pressed', String(isFlipped));
@@ -1624,6 +1658,7 @@
   function showNext() {
     const birds = getQuizBirds();
     if (birds.length < 2 || currentIndex >= birds.length - 1) return;
+    markQuizHintSeen();
     currentIndex += 1;
     isFlipped = false;
     renderCard();
@@ -1633,6 +1668,7 @@
   function showPrevious() {
     const birds = getQuizBirds();
     if (birds.length < 2 || currentIndex <= 0) return;
+    markQuizHintSeen();
     currentIndex -= 1;
     isFlipped = false;
     renderCard();
@@ -1641,6 +1677,7 @@
 
   function toggleFlip() {
     if (activeDeck().birds.length === 0 || showScore) return;
+    markQuizHintSeen();
     isFlipped = !isFlipped;
     renderCard();
     if (isFlipped) {
@@ -1654,6 +1691,7 @@
     const birds = getQuizBirds();
     const bird = birds[currentIndex];
     if (!bird) return;
+    markQuizHintSeen();
 
     if (!deck.results || typeof deck.results !== 'object') deck.results = {};
     deck.results[String(bird.id)] = outcome;
